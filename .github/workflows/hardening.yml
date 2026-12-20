@@ -1,0 +1,79 @@
+name: Hardening (Miri, E2E Wasm, Fuzz Smoke)
+
+# Weekly deep-verification jobs that are too slow or too
+# toolchain-specific for the per-push CI workflow. Commands here
+# mirror the locally verified invocations; this workflow has not
+# run on GitHub yet.
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Weekly Monday 03:00 UTC
+  workflow_dispatch:
+
+# Least-privilege token: these jobs only read the repository.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  miri-unsafe-audit:
+    name: Miri UB Audit (core + BoundedAllocator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - uses: Swatinem/rust-cache@v2
+      # Default Miri checks (UB, data races, leaks) on the tier-0
+      # crate and on rusty-perf, whose BoundedAllocator is the
+      # workspace's only unsafe code.
+      - name: Run Miri on rusty-core and rusty-perf
+        run: |
+          cargo +nightly miri test -p rusty-core --all-features
+          cargo +nightly miri test -p rusty-perf
+
+  e2e-wasm-component:
+    name: End-to-End Wasm Component Sandbox Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            examples/plugins/wordcount-wasm -> target
+      - name: Build zero-WASI wordcount component
+        run: |
+          cargo build \
+            --manifest-path examples/plugins/wordcount-wasm/Cargo.toml \
+            --target wasm32-wasip2 \
+            --release
+      - name: Execute full AI -> Wasm Sandbox E2E suite
+        env:
+          RUSTY_WORDCOUNT_WASM: ${{ github.workspace }}/examples/plugins/wordcount-wasm/target/wasm32-wasip2/release/wordcount_wasm.wasm
+        run: cargo test -p rusty-workspace-suite --test e2e_ai_sandbox -- --ignored
+
+  fuzz-smoke:
+    name: Fuzz Smoke Tests (60s per target)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: taiki-e/install-action@cargo-fuzz
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            fuzz -> target
+      # Smoke only: 60s per target catches harness breakage and
+      # shallow crashes. It is not a substitute for sustained
+      # fuzzing campaigns with a grown corpus.
+      - name: Run time-bounded smoke fuzzing
+        run: |
+          for target in fuzz_interop_frame fuzz_rkyv_ipc fuzz_ai_structured_json fuzz_sandbox_core_wasm; do
+            cargo +nightly fuzz run "$target" -- -max_total_time=60
+          done

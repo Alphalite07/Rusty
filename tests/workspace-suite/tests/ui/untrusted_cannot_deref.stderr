@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/untrusted_cannot_deref.rs:9:17
+  |
+9 |     execute_sql(&raw);
+  |     ----------- ^^^^ expected `&str`, found `&Untrusted<String>`
+  |     |
+  |     arguments to this function are incorrect
+  |
+  = note: expected reference `&str`
+             found reference `&Untrusted<String>`
+note: function defined here
+ --> tests/ui/untrusted_cannot_deref.rs:3:4
+  |
+3 | fn execute_sql(_query: &str) {}
+  |    ^^^^^^^^^^^ ------------

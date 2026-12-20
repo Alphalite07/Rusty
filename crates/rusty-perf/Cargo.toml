@@ -1,0 +1,46 @@
+[package]
+name = "rusty-perf"
+description = "Performance observability and memory-budget primitives for Rusty: zero-allocation latency histograms and a bounded Allocator wrapper."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["allocator", "histogram", "latency", "performance", "memory"]
+categories = ["memory-management", "development-tools::profiling"]
+# Not publishable yet: pending the decided `getrusty-*` release-prep
+# rename (ADR-0006).
+publish = false
+
+[dependencies]
+# Deliberately no rusty-core dependency: the histogram and allocator
+# need no error/capability types, and an unused dependency would be
+# exactly what the workspace cargo lint exists to catch.
+
+# Crate-local lints mirror the workspace lints EXCEPT
+# `unsafe_code = "deny"` instead of "forbid", solely to permit the
+# single audited `unsafe impl Allocator` in src/allocator.rs. Every
+# other module re-forbids unsafe at module level, and the allocator
+# module scopes its allow to that one impl block.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_crate_dependencies = "warn"
+
+[lints.cargo]
+unused_dependencies = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+module_name_repetitions = "allow"

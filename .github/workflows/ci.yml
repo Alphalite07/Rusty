@@ -1,0 +1,187 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+# Least-privilege token: CI only reads the repository.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  check-and-test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all -- --check
+
+      - name: Check no_std core compatibility
+        run: cargo check -p rusty-core --no-default-features
+
+      # Default features on every OS. --all-features additionally
+      # enables the mistralrs local-inference tree, which is heavy
+      # and only verified on Linux so far, so the all-features gate
+      # runs on Ubuntu (below) rather than pretending macOS/Windows
+      # coverage exists before this workflow has ever run.
+      - name: Clippy strict lints (default features)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace test suite (default features)
+        run: cargo test --workspace
+
+      - name: Clippy strict lints (all features, Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Run workspace test suite (all features, Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo test --workspace --all-features
+
+      # The getting-started snippet is a compiled example; run it
+      # so docs cannot silently drift from the API.
+      - name: Run getting-started example
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo run -p rusty --features ai,runtime --example getting_started
+
+      - name: Build documentation (default and all features)
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: |
+          cargo doc --workspace --no-deps
+          cargo doc --workspace --all-features --no-deps
+
+  # Explicit feature combinations, mirroring the matrix verified
+  # locally. This is deliberately not a blind feature powerset: the
+  # combinations below are the supported ones, and each must stay
+  # warning-free under clippy as well as compile.
+  feature-matrix:
+    name: Features (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: core no-default
+            args: -p rusty-core --no-default-features
+          - name: core no-default+serde
+            args: -p rusty-core --no-default-features --features serde
+          - name: core no-default+tracing
+            args: -p rusty-core --no-default-features --features tracing
+          - name: core no-default+serde,tracing
+            args: -p rusty-core --no-default-features --features serde,tracing
+          - name: sandbox default
+            args: -p rusty-sandbox
+          - name: sandbox wasi-p2
+            args: -p rusty-sandbox --features wasi-p2
+          - name: sandbox tracing
+            args: -p rusty-sandbox --features tracing
+          - name: ai default
+            args: -p rusty-ai
+          - name: ai sandboxed-tools
+            args: -p rusty-ai --features sandboxed-tools
+          - name: ai tracing
+            args: -p rusty-ai --features tracing
+          - name: ai-cloud default
+            args: -p rusty-ai-cloud
+          - name: ai-cloud tracing
+            args: -p rusty-ai-cloud --features tracing
+          - name: ai-local default
+            args: -p rusty-ai-local
+          - name: ai-local mistralrs
+            args: -p rusty-ai-local --features mistralrs
+          - name: cli default
+            args: -p rusty-cli
+          - name: runtime default (tokio)
+            args: -p rusty-runtime
+          - name: runtime smol only
+            args: -p rusty-runtime --no-default-features --features smol
+          - name: runtime no adapter
+            args: -p rusty-runtime --no-default-features
+          - name: runtime all adapters
+            args: -p rusty-runtime --all-features
+          - name: interop default (framing)
+            args: -p rusty-interop
+          - name: interop rkyv-ipc
+            args: -p rusty-interop --features rkyv-ipc
+          - name: interop arrow
+            args: -p rusty-interop --features arrow
+          - name: interop all
+            args: -p rusty-interop --all-features
+          - name: perf default
+            args: -p rusty-perf
+          - name: facade none
+            args: -p rusty --no-default-features
+          - name: facade core
+            args: -p rusty --features core
+          - name: facade runtime
+            args: -p rusty --features runtime
+          - name: facade interop-arrow+rkyv
+            args: -p rusty --features interop-arrow,interop-rkyv
+          - name: facade full (excl. mistralrs)
+            args: -p rusty --features full
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Test feature combination
+        run: cargo test ${{ matrix.args }}
+      - name: Clippy feature combination
+        run: cargo clippy ${{ matrix.args }} --all-targets -- -D warnings
+
+  # The example guest is a standalone workspace targeting
+  # wasm32-wasip2. Build it, lint it for its target, then prove the
+  # built component loads and runs under the sandbox's default
+  # zero-WASI policy via the env-gated integration test.
+  wordcount-guest:
+    name: Wordcount guest (wasm32-wasip2)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-wasip2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            examples/plugins/wordcount-wasm -> target
+      - name: Check guest formatting
+        run: cargo fmt --manifest-path examples/plugins/wordcount-wasm/Cargo.toml -- --check
+      - name: Clippy guest for wasm target
+        run: cargo clippy --manifest-path examples/plugins/wordcount-wasm/Cargo.toml --target wasm32-wasip2 --release -- -D warnings
+      - name: Build guest component
+        run: cargo build --manifest-path examples/plugins/wordcount-wasm/Cargo.toml --target wasm32-wasip2 --release
+      - name: Run guest end-to-end in sandbox (zero-WASI policy)
+        env:
+          RUSTY_WORDCOUNT_WASM: ${{ github.workspace }}/examples/plugins/wordcount-wasm/target/wasm32-wasip2/release/wordcount_wasm.wasm
+        run: cargo test -p rusty-sandbox --test wordcount_guest -- --ignored
+
+  security-audit:
+    name: Supply-chain and advisory audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check

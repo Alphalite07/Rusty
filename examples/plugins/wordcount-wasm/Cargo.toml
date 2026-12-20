@@ -1,0 +1,55 @@
+# Standalone workspace: this guest targets wasm32-wasip2 and must not
+# be pulled into the host workspace build (the root Cargo.toml lists
+# this directory under `exclude`).
+[workspace]
+
+[package]
+name = "wordcount-wasm"
+description = "Example Rusty tool-plugin guest: counts words, lines, and bytes in a text payload."
+version = "0.1.0"
+edition = "2024"
+authors = ["Anbu Saravanan (Alphalite07)"]
+rust-version = "1.100.1"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Alphalite07/Rusty"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Global allocator for the no_std guest. Implementing GlobalAlloc
+# ourselves would require unsafe code, which this crate denies outside
+# the required wit-bindgen ABI shims; dlmalloc provides a safe wrapper
+# around a battle-tested allocator.
+dlmalloc = { version = "0.2", default-features = false, features = ["global"] }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["alloc"] }
+# No `std` feature: the guest is no_std + alloc so the built component
+# imports only the `rusty:sandbox/host-log` interface from the WIT
+# world and loads under rusty-sandbox's default zero-WASI policy.
+wit-bindgen = { version = "0.54", default-features = false, features = ["macros", "realloc"] }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[lints.rust]
+# deny, not forbid: wit-bindgen ABI shims need unsafe; see src/lib.rs.
+unsafe_code = "deny"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+module_name_repetitions = "allow"

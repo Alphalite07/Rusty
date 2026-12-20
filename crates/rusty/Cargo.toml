@@ -1,0 +1,80 @@
+[package]
+name = "rusty"
+description = "Optional feature-gated facade re-exporting the Rusty ecosystem crates. Zero default dependencies; every integration is opt-in."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["capability", "sandbox", "ai", "runtime", "interop"]
+categories = ["api-bindings", "asynchronous", "security"]
+# Not publishable yet: the `rusty` name is already taken on crates.io
+# by an unrelated project,.
+# Pending the decided `getrusty-*` release-prep rename (ADR-0006).
+publish = false
+
+# Feature design: each feature enables the crate it names AND the
+# sub-features a user would reasonably expect from that name.
+# Workspace dependencies are declared default-features = false, so
+# forwarding must be explicit here -- e.g. `runtime` enables
+# rusty-runtime's Tokio adapter, not just the bare trait crate.
+[features]
+default = []
+core = ["dep:rusty-core"]
+# Runtime with the Tokio adapter (rusty-runtime's own default).
+runtime = ["core", "dep:rusty-runtime", "rusty-runtime/tokio"]
+# Additionally enable the smol adapter.
+runtime-smol = ["runtime", "rusty-runtime/smol"]
+sandbox = ["core", "dep:rusty-sandbox"]
+# Additionally grant the sandbox's null-context WASI p2 feature.
+sandbox-wasi-p2 = ["sandbox", "rusty-sandbox/wasi-p2"]
+ai = ["core", "dep:rusty-ai"]
+# Additionally enable sandboxed tool execution in rusty-ai.
+ai-sandboxed-tools = ["ai", "sandbox", "rusty-ai/sandboxed-tools"]
+ai-cloud = ["ai", "dep:rusty-ai-cloud"]
+ai-local = ["core", "dep:rusty-ai-local"]
+# Additionally enable the in-process mistral.rs adapter. This pulls
+# a very large dependency tree; it is never part of `full`.
+ai-local-mistralrs = ["ai-local", "ai", "rusty-ai-local/mistralrs"]
+interop = ["core", "dep:rusty-interop"]
+interop-arrow = ["interop", "rusty-interop/arrow"]
+interop-rkyv = ["interop", "rusty-interop/rkyv-ipc"]
+perf = ["core", "dep:rusty-perf"]
+# Everything except the mistral.rs tree (see ai-local-mistralrs).
+full = [
+    "core",
+    "runtime",
+    "runtime-smol",
+    "sandbox",
+    "sandbox-wasi-p2",
+    "ai",
+    "ai-sandboxed-tools",
+    "ai-cloud",
+    "ai-local",
+    "interop",
+    "interop-arrow",
+    "interop-rkyv",
+    "perf",
+]
+
+[dependencies]
+rusty-core = { workspace = true, features = ["std"], optional = true }
+rusty-runtime = { workspace = true, optional = true }
+rusty-sandbox = { workspace = true, optional = true }
+rusty-ai = { workspace = true, optional = true }
+rusty-ai-cloud = { workspace = true, optional = true }
+rusty-ai-local = { workspace = true, optional = true }
+rusty-interop = { workspace = true, optional = true }
+rusty-perf = { workspace = true, optional = true }
+
+[[example]]
+name = "getting_started"
+required-features = ["ai", "runtime"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde = { workspace = true }

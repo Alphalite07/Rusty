@@ -1,0 +1,43 @@
+[package]
+name = "rusty-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone workspace: cargo-fuzz targets require nightly and
+# sanitizers, and must not enter the host workspace dependency
+# graph, lockfile, or cargo-deny scope. This package therefore has
+# its own Cargo.lock, committed for reproducibility of fuzz builds.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rkyv = { version = "0.8.18", default-features = false, features = ["alloc", "bytecheck"] }
+rusty-ai = { path = "../crates/rusty-ai" }
+rusty-core = { path = "../crates/rusty-core", features = ["std"] }
+rusty-interop = { path = "../crates/rusty-interop", features = ["rkyv-ipc"] }
+rusty-sandbox = { path = "../crates/rusty-sandbox" }
+serde = { version = "1.0", features = ["derive"] }
+
+[[bin]]
+name = "fuzz_interop_frame"
+path = "fuzz_targets/fuzz_interop_frame.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_rkyv_ipc"
+path = "fuzz_targets/fuzz_rkyv_ipc.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_ai_structured_json"
+path = "fuzz_targets/fuzz_ai_structured_json.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_sandbox_core_wasm"
+path = "fuzz_targets/fuzz_sandbox_core_wasm.rs"
+doc = false

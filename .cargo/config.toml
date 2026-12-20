@@ -1,0 +1,18 @@
+# Supply-chain dependency cooldown (verified on cargo 1.100.1,
+# 2026-12-19): `[registry] global-min-publish-age` IS recognised by
+# this Cargo -- an invalid value is a hard error, and resolution
+# reports "Locking ... to highest Rust 1.100.1 compatible versions
+# as of 7 days ago". (The earlier draft key,
+# `[resolver] min-publish-age`, is NOT recognised and only earns an
+# "unused config key" warning.)
+#
+# Effect: when Cargo resolves *new* versions (adding a dependency,
+# `cargo update`), it skips crate versions published less than
+# 7 days ago, blunting freshly-compromised/typosquatted releases.
+# It does not rewrite the committed Cargo.lock on ordinary builds.
+# Trade-off: security fixes younger than 7 days are also delayed
+# during updates; override deliberately for an urgent fix with
+# `cargo update --config 'registry.global-min-publish-age="0 days"'`
+# and record why in the commit/PR description.
+[registry]
+global-min-publish-age = "7 days"

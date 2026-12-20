@@ -1,0 +1,86 @@
+# cargo-deny policy: https://embarkstudios.github.io/cargo-deny/
+# Run with: cargo deny check
+[graph]
+all-features = true
+no-default-features = false
+
+[advisories]
+version = 2
+db-path = "~/.cargo/advisory-db"
+db-urls = ["https://github.com/rustsec/advisory-db"]
+yanked = "deny"
+# KNOWN, ACCEPTED-FOR-NOW: eight zip-extraction advisories in
+# zip 7.4.0, pulled in transitively by candle-core 0.10.2 ->
+# mistralrs 0.8.1 (the opt-in `mistralrs` feature of
+# rusty-ai-local; off by default). candle-core pins zip ^7.2 and
+# the fixes are in zip 8.x, so no lockfile update can resolve
+# these today (verified 2026-12-19). No Rusty code extracts zip
+# archives; the exposure is limited to whatever archive handling
+# the mistral.rs/candle stack performs when a caller loads model
+# artifacts through it, which is why the model store's SHA-256
+# pinning matters. These ignores MUST be removed and re-audited
+# on the next mistralrs/candle upgrade; do not add new ignores
+# without the same written justification.
+ignore = [
+    { id = "RUSTSEC-2026-0367", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0368", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0369", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0429", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0545", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0546", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0547", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0548", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+]
+
+[licenses]
+version = 2
+# Only licences actually present in the current graph. Adding a
+# dependency under a new licence must fail here until it is reviewed
+# and added deliberately.
+# Extended for the Wasmtime 48 dependency tree: Apache-2.0 WITH
+# LLVM-exception (Wasmtime/Cranelift), BSD-2-Clause, Unlicense, and
+# Zlib are all permissive licences present in the resolved graph.
+# Extended again for rusty-ai-cloud (reqwest/rustls: ISC and MIT-0
+# from aws-lc, CDLA-Permissive-2.0 for the Mozilla root-certificate
+# data in webpki-roots) and the opt-in mistralrs tree (0BSD, ISC,
+# NCSA, and MPL-2.0 file-level copyleft in unmodified cssparser/
+# dtoa-short dependencies). All are permissive or, for MPL-2.0,
+# weak file-level copyleft satisfied by using the crates
+# unmodified; anything stronger must fail here for review.
+# Extended for rusty-interop's rkyv tree: CC0-1.0 (tiny-keccak) is
+# a public-domain dedication.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "NCSA",
+    "CDLA-Permissive-2.0",
+    "CC0-1.0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Project policy bans. These crates are not in the current dependency
+# graph; the entries stop them being added later without a deliberate
+# policy change in this file.
+deny = [
+    { crate = "rkyv:<0.8.17", reason = "rusty-interop pins rkyv >= 0.8.17 with mandatory bytecheck validation; older releases are banned" },
+    { crate = "async-std", reason = "discontinued runtime; Rusty core is runtime-agnostic and any future adapter must use a maintained runtime" },
+    { crate = "llama-cpp-2", reason = "must never enter the default in-process dependency graph; any future use needs out-of-process isolation" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

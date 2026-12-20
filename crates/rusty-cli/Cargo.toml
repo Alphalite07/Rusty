@@ -1,0 +1,28 @@
+[package]
+name = "rusty-cli"
+description = "Developer diagnostics, supply-chain audit, and AI cassette evaluation CLI (cargo-rusty) for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["cli", "cargo", "diagnostics", "audit"]
+categories = ["command-line-utilities", "development-tools"]
+publish = false
+
+[[bin]]
+name = "cargo-rusty"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+rusty-ai = { workspace = true }
+rusty-ai-local = { workspace = true }
+rusty-core = { workspace = true, features = ["std"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

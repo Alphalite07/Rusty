@@ -1,0 +1,38 @@
+[package]
+name = "rusty-ai"
+description = "Capability-negotiating AI routing, taint-enforced structured outputs, deterministic record/replay cassettes, and sandboxed tool execution for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["ai", "llm", "routing", "capability", "sandbox"]
+categories = ["api-bindings", "security", "asynchronous"]
+# Not publishable yet: the `rusty-ai` name is already taken on
+# crates.io by an unrelated project,.
+# Pending the decided `getrusty-*` release-prep rename (ADR-0006).
+publish = false
+
+[features]
+default = []
+# Execute model tool calls exclusively inside rusty-sandbox Wasmtime
+# component sandboxes. Off by default so the router itself carries no
+# Wasmtime dependency.
+sandboxed-tools = ["dep:rusty-sandbox"]
+tracing = ["dep:tracing", "rusty-core/tracing"]
+
+[dependencies]
+rusty-core = { workspace = true, features = ["std", "serde"] }
+rusty-sandbox = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tracing = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+wat = { workspace = true }

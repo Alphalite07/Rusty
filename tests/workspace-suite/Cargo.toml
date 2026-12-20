@@ -1,0 +1,66 @@
+[package]
+name = "rusty-workspace-suite"
+description = "Cross-crate integration tests, compile-fail security proofs, property tests, concurrency stress tests, and reproducible benchmarks for Rusty. Test-only; never published."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+# Empty library target; all verification lives in tests/ and benches/.
+
+[dev-dependencies]
+criterion = { workspace = true }
+proptest = { workspace = true }
+rusty-ai = { workspace = true, features = ["sandboxed-tools"] }
+rusty-core = { workspace = true, features = ["std", "serde"] }
+rusty-interop = { workspace = true, features = ["rkyv-ipc", "arrow"] }
+rusty-perf = { workspace = true }
+rusty-runtime = { workspace = true, features = ["tokio"] }
+rusty-sandbox = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+trybuild = { workspace = true }
+wat = { workspace = true }
+
+# gungraun is Linux/valgrind-only; keep it out of macOS/Windows
+# builds entirely so CI's --all-targets clippy stays portable.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gungraun = { workspace = true }
+
+[[bench]]
+name = "criterion_suite"
+harness = false
+
+[[bench]]
+name = "gungraun_suite"
+harness = false
+
+# Crate-local lints mirror the workspace lints (Cargo does not
+# allow overriding inherited workspace lints), with one justified
+# difference: `unused_crate_dependencies` is allowed because each
+# test/bench binary uses only a subset of the dev-dependencies, so
+# the lint would false-positive on sibling binaries' dependencies.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_crate_dependencies = "allow"
+
+[lints.cargo]
+unused_dependencies = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+module_name_repetitions = "allow"

@@ -1,0 +1,101 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/rusty-core",
+    "crates/rusty-sandbox",
+    "crates/rusty-ai",
+    "crates/rusty-ai-cloud",
+    "crates/rusty-ai-local",
+    "crates/rusty-cli",
+    "crates/rusty-runtime",
+    "crates/rusty-interop",
+    "crates/rusty-perf",
+    "crates/rusty",
+    # Cross-crate QA/benchmark suite (publish = false). Keeping the
+    # heavy test-only dependencies here keeps the ten library crates
+    # dependency-lean while `cargo test --workspace` still exercises
+    # every cross-crate boundary.
+    "tests/workspace-suite",
+]
+# The wordcount guest is a standalone workspace: it targets
+# wasm32-wasip2 and must not pull host-only crates into its build.
+# The fuzz package is likewise standalone: cargo-fuzz targets need
+# nightly + sanitizers and must not enter the host workspace graph.
+exclude = [
+    "examples/plugins/wordcount-wasm",
+    "fuzz",
+]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2024"
+authors = ["Anbu Saravanan (Alphalite07)"]
+# MSRV: the oldest toolchain this workspace is currently verified against.
+# It is deliberately not declared lower until an older toolchain is
+# actually exercised.
+rust-version = "1.100.1"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Alphalite07/Rusty"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_crate_dependencies = "warn"
+
+# Verified on cargo 1.100.1: this lint fires on genuinely unused
+# dependencies (tested against a scratch crate). It complements the
+# rustc `unused_crate_dependencies` lint above.
+[workspace.lints.cargo]
+unused_dependencies = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+module_name_repetitions = "allow"
+
+[workspace.dependencies]
+arrow-array = { version = "60.2", default-features = false }
+arrow-ipc = { version = "60.2", default-features = false }
+arrow-schema = { version = "60.2", default-features = false }
+clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+# Phase 5 QA tooling, used only as dev-dependencies of
+# tests/workspace-suite (never by the library crates).
+criterion = "0.8"
+gungraun = "0.18"
+proptest = "1.11"
+trybuild = "1.0"
+mistralrs = { version = "0.8", default-features = false }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "http2", "charset", "system-proxy", "stream"] }
+rkyv = { version = "0.8.18", default-features = false, features = ["alloc", "bytecheck"] }
+rusty-ai = { path = "crates/rusty-ai", version = "0.1.0-alpha.1", default-features = false }
+rusty-ai-cloud = { path = "crates/rusty-ai-cloud", version = "0.1.0-alpha.1", default-features = false }
+rusty-ai-local = { path = "crates/rusty-ai-local", version = "0.1.0-alpha.1", default-features = false }
+rusty-core = { path = "crates/rusty-core", version = "0.1.0-alpha.1", default-features = false }
+rusty-interop = { path = "crates/rusty-interop", version = "0.1.0-alpha.1", default-features = false }
+rusty-perf = { path = "crates/rusty-perf", version = "0.1.0-alpha.1", default-features = false }
+rusty-runtime = { path = "crates/rusty-runtime", version = "0.1.0-alpha.1", default-features = false }
+rusty-sandbox = { path = "crates/rusty-sandbox", version = "0.1.0-alpha.1", default-features = false }
+serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+sha2 = { version = "0.10", default-features = false }
+smol = { version = "2", default-features = false }
+subtle = { version = "2.6", default-features = false }
+tokio = { version = "1", default-features = false, features = ["rt", "rt-multi-thread", "macros", "time", "sync"] }
+tracing = { version = "0.1.41", default-features = false }
+# Wasmtime 48 is the long-term-support train; pinning the major version
+# keeps the workspace on it until a deliberate, audited upgrade.
+# `runtime` is required explicitly: without it the component-model
+# API surface does not exist, and it only appeared to work when
+# wasmtime-wasi happened to pull it in transitively.
+wasmtime = { version = "48", default-features = false, features = ["cranelift", "component-model", "runtime", "std"] }
+wasmtime-wasi = { version = "48", default-features = false, features = ["p2"] }
+wat = "1.225"
+zeroize = { version = "1.8.2", default-features = false, features = ["alloc"] }

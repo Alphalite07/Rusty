@@ -1,0 +1,20 @@
+# Rust build artifacts
+/target
+**/target
+
+# Editor / OS noise
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Fuzzing run artifacts (seed corpora under fuzz/corpus ARE committed;
+# crash reproducers are triaged and turned into regression tests,
+# not committed raw)
+fuzz/artifacts/

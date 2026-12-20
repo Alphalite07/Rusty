@@ -1,0 +1,29 @@
+[package]
+name = "rusty-ai-cloud"
+description = "Hardened OpenAI-compatible and Anthropic HTTP providers for rusty-ai, for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["ai", "llm", "http", "openai", "anthropic"]
+categories = ["api-bindings", "asynchronous", "security"]
+# Not publishable yet: pending the decided `getrusty-*` release-prep
+# rename (ADR-0006).
+publish = false
+
+[features]
+default = []
+tracing = ["dep:tracing", "rusty-core/tracing"]
+
+[dependencies]
+reqwest = { workspace = true }
+rusty-ai = { workspace = true }
+rusty-core = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }
+tracing = { workspace = true, optional = true }
+
+[lints]
+workspace = true

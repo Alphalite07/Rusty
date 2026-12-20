@@ -1,0 +1,37 @@
+[package]
+name = "rusty-sandbox"
+description = "Capability-scoped WebAssembly Component Model plugin and AI tool isolation on Wasmtime 48 LTS, for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["wasm", "sandbox", "wasmtime", "component-model", "security"]
+categories = ["wasm", "security", "virtualization"]
+# Not publishable yet: the `rusty-sandbox` name is already taken on
+# crates.io by an unrelated project,.
+# Pending the decided `getrusty-*` release-prep rename (ADR-0006).
+publish = false
+
+[features]
+default = []
+# Opt-in WASI Preview 2 interfaces with a null context: no environment,
+# no arguments, no preopened directories, closed/sink stdio, and TCP,
+# UDP, and IP name lookup explicitly disabled. Host clocks and the host
+# RNG remain reachable through WASI under this grant; see the crate docs.
+wasi-p2 = ["dep:wasmtime-wasi"]
+tracing = ["dep:tracing", "rusty-core/tracing"]
+
+[dependencies]
+rusty-core = { workspace = true, features = ["std"] }
+wasmtime = { workspace = true }
+wasmtime-wasi = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+wat = { workspace = true }
+
+[lints]
+workspace = true

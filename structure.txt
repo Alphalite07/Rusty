@@ -1,0 +1,67 @@
+```text
+rusty/
+├── Cargo.toml                        # Workspace root (edition = "2024", rust-version = "1.100.1", resolver = "3")
+├── Cargo.lock                        # Committed lockfile for reproducible builds and CI
+├── deny.toml                         # cargo-deny: SPDX licenses, RUSTSEC advisories, bans, sources
+├── .cargo/
+│   └── config.toml                   # Verified [registry] global-min-publish-age = "7 days" cooldown
+├── .github/
+│   └── workflows/
+│       ├── ci.yml                    # Push/PR CI: OS matrix, feature matrix, guest E2E, cargo-deny
+│       └── hardening.yml             # Weekly hardening: Miri (core + perf), E2E Wasm, 60s fuzz smoke
+├── ARCHITECTURE.md                   # Implemented workspace architecture, crate DAG, cross-cutting policies
+├── CHANGELOG.md                      # Workspace changelog (Keep a Changelog 1.1.0)
+├── CODE_OF_CONDUCT.md                # Contributor Covenant 2.1
+├── CONTRIBUTING.md                   # Local gates, rules, and contribution guidelines
+├── LICENSE-APACHE                    # Apache License 2.0 (duplicated into each library crate)
+├── LICENSE-MIT                       # MIT License (duplicated into each library crate)
+├── README.md                         # Project overview, feature table, verified build/test commands
+├── ROADMAP.md                        # Completed phases, next milestones, explicit non-goals
+├── SECURITY.md                       # Architectural security invariants, known limits, reporting policy
+├── structure.txt                     # This workspace structure map
+├── crates/
+│   ├── rusty-core/                   # [Tier 0] #![forbid(unsafe_code)], no_std+alloc compatible core
+│   │                                 #   CapabilitySet & Negotiator, RustyError + Retryability,
+│   │                                 #   SecretString/SecretBytes (zeroize + subtle), Untrusted<T>/Validated<T>,
+│   │                                 #   runtime-agnostic cooperative Shutdown (std feature)
+│   ├── rusty-sandbox/                # [Tier 1] Wasmtime 48 LTS Component Model host, zero-WASI default,
+│   │                                 #   fuel/epoch/memory/table/log/payload quotas, CoreModuleSandbox,
+│   │                                 #   opt-in null-context WASI Preview 2 (`wasi-p2`)
+│   ├── rusty-runtime/                # [Tier 1] Object-safe RuntimeExecutor trait, zero-dep block_on,
+│   │                                 #   biased race_with_shutdown, Tokio (default) & smol (opt-in) adapters
+│   ├── rusty-interop/                # [Tier 1] Bounded CRC32-checksummed framing, opt-in bytecheck-validated
+│   │                                 #   rkyv IPC (`rkyv-ipc`), opt-in quota'd Apache Arrow IPC (`arrow`)
+│   ├── rusty-perf/                   # [Tier 0] Zero-alloc logarithmic LatencyHistogram & BoundedAllocator
+│   │                                 #   (sole audited delegating `unsafe impl Allocator` in workspace)
+│   ├── rusty-ai/                     # [Tier 2] Provider-agnostic AiProvider trait, CapabilityRouter with
+│   │                                 #   retryable-only fallback, taint-enforced structured JSON extraction,
+│   │                                 #   SHA-256 record/replay cassettes, opt-in `sandboxed-tools` bridge
+│   ├── rusty-ai-cloud/               # [Tier 3] Hardened OpenAI-compatible & Anthropic HTTP providers
+│   │                                 #   (reqwest/rustls, HTTPS-or-exact-loopback, no redirects/proxies)
+│   ├── rusty-ai-local/               # [Tier 3] Heuristic hardware probing, SHA-256-pinned VerifiedModelStore,
+│   │                                 #   opt-in in-process `mistralrs` adapter
+│   ├── rusty-cli/                    # [Binary] `cargo-rusty`: doctor, audit (--strict), eval
+│   └── rusty/                        # [Facade, opt-in] Feature-gated umbrella (`default = []`),
+│                                     #   plus compiled `examples/getting_started.rs`
+├── wit/
+│   └── rusty-plugin.wit              # Versioned WIT contract (`rusty:sandbox@0.1.0`, `tool-plugin` world)
+├── examples/
+│   └── plugins/
+│       └── wordcount-wasm/           # Standalone no_std wasm32-wasip2 guest (loads under zero-WASI policy)
+├── tests/
+│   ├── fixtures/
+│   │   └── echo-component.wat        # Hand-written WAT component fixture for sandbox & AI bridge tests
+│   └── workspace-suite/              # Cross-crate QA crate (publish = false): E2E AI/Wasm, trybuild UI
+│                                     #   compile-fail proofs, proptest invariants, concurrency stress,
+│                                     #   criterion & gungraun benchmark harnesses
+├── fuzz/                             # Standalone cargo-fuzz package (nightly): 4 targets + seed corpora
+├── scripts/
+│   └── run-benchmarks.sh             # Reproducible criterion benchmark report generator with HW metadata
+└── docs/
+    ├── getting-started.md            # Verified quickstart synced with crates/rusty/examples/getting_started.rs
+    ├── limitations.md                # Honest implemented / partial / not-yet status matrix
+    ├── REFERENCES.md                 # Live-verified upstream specifications, repos, and tool references
+    ├── benchmarks/
+    │   └── METHODOLOGY.md            # Reproducible benchmarking protocol (no baselines committed yet)
+    └── decisions/                    # ADR-0001 .. ADR-0007 + README index
+```

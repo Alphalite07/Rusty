@@ -1,0 +1,55 @@
+package rusty:sandbox@0.1.0;
+
+/// Bounded structured logging channel provided by the Rusty host.
+/// The host enforces strict entry-count and byte-size quotas per
+/// invocation; messages beyond the quotas are dropped and counted.
+interface host-log {
+    enum level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    log: func(level: level, message: string);
+}
+
+/// Strongly typed, language-neutral contract for sandboxed plugins and
+/// AI tools.
+interface tool {
+    record tool-metadata {
+        name: string,
+        version: string,
+        description: string,
+        input-schema-json: string,
+    }
+
+    record invocation-request {
+        correlation-id: string,
+        payload-json: string,
+    }
+
+    record invocation-response {
+        payload-json: string,
+        media-type: string,
+    }
+
+    variant tool-error {
+        invalid-input(string),
+        execution-failed(string),
+        unauthorized(string),
+    }
+
+    describe: func() -> tool-metadata;
+    invoke: func(req: invocation-request) -> result<invocation-response, tool-error>;
+}
+
+/// Default least-privilege plugin world: the only import is the bounded
+/// host-log channel. There are no filesystem, socket, HTTP, environment,
+/// clock, or random imports; a component that declares any other import
+/// is rejected at load time, before any guest code runs.
+world tool-plugin {
+    import host-log;
+    export tool;
+}

@@ -1,0 +1,51 @@
+[package]
+name = "rusty-ai-local"
+description = "Hardware capability probing, verified local model storage, and optional local inference adapters for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["ai", "llm", "local", "hardware", "security"]
+categories = ["api-bindings", "security", "hardware-support"]
+# Not publishable yet: pending the decided `getrusty-*` release-prep
+# rename (ADR-0006).
+publish = false
+
+[features]
+default = []
+# Opt-in local LLM inference via mistral.rs. Off by default: it pulls a
+# large engine tree (candle, tokenizers, ...) with long build times that
+# default consumers must not pay for. No GPU backend features (cuda/metal)
+# are enabled here; enabling them is a deliberate downstream decision.
+mistralrs = ["dep:mistralrs", "dep:rusty-ai", "dep:tokenizers", "dep:toktrie_hf_tokenizers"]
+
+[dependencies]
+rusty-core = { workspace = true, features = ["std"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+rusty-ai = { workspace = true, optional = true }
+mistralrs = { workspace = true, optional = true }
+# Workaround for an upstream feature bug: mistralrs-core 0.8.1 depends on
+# tokenizers 0.21 with default-features = false and enables neither of its
+# regex backends, so tokenizers fails to compile ("One of the `onig`, or
+# `fancy-regex` features must be enabled") unless something else in the
+# graph unifies the feature on. This direct dependency does that, choosing
+# the pure-Rust fancy-regex backend over the onig C library. The version
+# must track mistralrs-core's tokenizers requirement so both resolve to
+# the same tokenizers instance; revisit on every mistralrs upgrade.
+tokenizers = { version = "0.21.4", default-features = false, features = ["fancy-regex"], optional = true }
+
+# Second upstream compatibility pin: mistralrs-core 0.8.1 requires
+# toktrie_hf_tokenizers ^1.2.0 and passes it a tokenizers 0.21 Tokenizer,
+# but toktrie_hf_tokenizers 1.10+ moved to tokenizers 0.23, so the
+# resolved graph does not compile (mismatched Tokenizer types inside
+# mistralrs-core itself). Capping this transitive dependency below 1.10
+# keeps the whole graph on tokenizers 0.21. Revisit on mistralrs upgrade.
+toktrie_hf_tokenizers = { version = ">=1.2.0, <1.10.0", optional = true }
+
+[lints]
+workspace = true

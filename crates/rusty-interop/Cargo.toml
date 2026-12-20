@@ -1,0 +1,34 @@
+[package]
+name = "rusty-interop"
+description = "Cross-language and cross-process interoperability for Rusty: bounded checksummed framing, validated rkyv IPC, and Apache Arrow IPC interchange."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["interop", "ipc", "arrow", "rkyv", "framing"]
+categories = ["encoding", "data-structures"]
+# Not publishable yet: pending the decided `getrusty-*` release-prep
+# rename (ADR-0006).
+publish = false
+
+[features]
+default = []
+# Zero-copy Rust-to-Rust IPC. rkyv is pinned >= 0.8.17 workspace-wide
+# (deny.toml bans older releases) and every decode is
+# bytecheck-validated; see src/rkyv_ipc.rs.
+rkyv-ipc = ["dep:rkyv"]
+# Polyglot columnar exchange via Apache Arrow IPC streams.
+arrow = ["dep:arrow-array", "dep:arrow-ipc", "dep:arrow-schema"]
+
+[dependencies]
+rusty-core = { workspace = true, features = ["std"] }
+rkyv = { workspace = true, optional = true }
+arrow-array = { workspace = true, optional = true }
+arrow-ipc = { workspace = true, optional = true }
+arrow-schema = { workspace = true, optional = true }
+
+[lints]
+workspace = true
