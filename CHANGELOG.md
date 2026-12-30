@@ -15,8 +15,7 @@ workspace state, not crates.io releases.
 - Added a loopback HTTP -> Wasmtime wordcount -> follow-up completion
   integration test; removed the unused root `structure.txt` map.
 - Before any crates.io publication, complete the `getrusty-*`
-  rename and resolve namespace clearance against the existing
-  `markurtz/rustarium` repository and historical `rustarium` crate.
+  rename and resolve all namespace clearance.
   The checked names are not a reservation, and no `cargo publish`
   command should run until that clearance is confirmed.
 - Keep the workspace at `0.1.0-alpha.1`: Miri passed locally on
