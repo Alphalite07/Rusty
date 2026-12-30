@@ -130,6 +130,11 @@ pub struct Message {
     /// Correlation identifier when `role == Role::Tool`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_call_id: Option<String>,
+    /// Tool calls emitted by an assistant turn. They must be followed
+    /// by exactly one matching [`Role::Tool`] result per call before
+    /// another non-tool message.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_calls: Vec<ToolCall>,
 }
 
 impl Message {
@@ -140,6 +145,18 @@ impl Message {
             role,
             parts: vec![ContentPart::Text { text: text.into() }],
             tool_call_id: None,
+            tool_calls: Vec::new(),
+        }
+    }
+
+    /// Creates an assistant turn containing tool calls and no text.
+    #[must_use]
+    pub fn assistant_tool_calls(tool_calls: Vec<ToolCall>) -> Self {
+        Self {
+            role: Role::Assistant,
+            parts: Vec::new(),
+            tool_call_id: None,
+            tool_calls,
         }
     }
 }
@@ -253,33 +270,17 @@ impl CompletionRequest {
     /// # Errors
     /// Returns [`ErrorKind::InvalidInput`] describing the first
     /// violation found: empty messages or message parts, malformed
-    /// media sources, duplicate or malformed tool definitions,
-    /// non-object schemas, out-of-range temperature, zero
-    /// `max_tokens`, or duplicate/zero-weight preferred capabilities.
+    /// tool-call ordering or payloads, malformed media sources,
+    /// duplicate or malformed tool definitions, non-object schemas,
+    /// out-of-range temperature, zero `max_tokens`, or
+    /// duplicate/zero-weight preferred capabilities.
     pub fn validate(&self) -> Result<()> {
         let invalid = |message: String| Err(RustyError::new(ErrorKind::InvalidInput, message));
 
         if self.messages.is_empty() {
             return invalid("completion request must contain at least one message".to_string());
         }
-        for (index, message) in self.messages.iter().enumerate() {
-            if message.parts.is_empty() {
-                return invalid(format!("message {index} must contain at least one part"));
-            }
-            if let Some(call_id) = &message.tool_call_id {
-                validate_id("tool_call_id", call_id)?;
-            }
-            for part in &message.parts {
-                match part {
-                    ContentPart::Text { .. } => {}
-                    ContentPart::Image { media_type, source }
-                    | ContentPart::Audio { media_type, source } => {
-                        validate_media_type(media_type)?;
-                        validate_media_source(source)?;
-                    }
-                }
-            }
-        }
+        validate_message_sequence(&self.messages)?;
 
         let mut tool_names = BTreeSet::new();
         for tool in &self.tools {
@@ -330,6 +331,97 @@ impl CompletionRequest {
 
         Ok(())
     }
+}
+
+fn validate_message_sequence(messages: &[Message]) -> Result<()> {
+    let invalid = |message: String| Err(RustyError::new(ErrorKind::InvalidInput, message));
+    let mut pending_tool_calls = BTreeSet::new();
+    let mut seen_tool_calls = BTreeSet::new();
+    for (index, message) in messages.iter().enumerate() {
+        if message.parts.is_empty()
+            && (message.role != Role::Assistant || message.tool_calls.is_empty())
+        {
+            return invalid(format!("message {index} must contain at least one part"));
+        }
+        if let Some(call_id) = &message.tool_call_id {
+            validate_id("tool_call_id", call_id)?;
+        }
+        for part in &message.parts {
+            match part {
+                ContentPart::Text { .. } => {}
+                ContentPart::Image { media_type, source }
+                | ContentPart::Audio { media_type, source } => {
+                    validate_media_type(media_type)?;
+                    validate_media_source(source)?;
+                }
+            }
+        }
+        if !pending_tool_calls.is_empty() && message.role != Role::Tool {
+            return invalid(format!(
+                "message {index} must return all pending tool-call results before another turn"
+            ));
+        }
+        match message.role {
+            Role::Assistant => {
+                if message.tool_call_id.is_some() {
+                    return invalid(format!(
+                        "assistant message {index} must not have a tool_call_id"
+                    ));
+                }
+                for call in &message.tool_calls {
+                    validate_id("tool call id", &call.call_id)?;
+                    validate_tool_name(&call.name)?;
+                    let arguments: Value =
+                        serde_json::from_str(&call.arguments_json).map_err(|error| {
+                            RustyError::new(
+                                ErrorKind::InvalidInput,
+                                format!(
+                                    "assistant tool call '{}' has invalid JSON arguments: {error}",
+                                    call.call_id
+                                ),
+                            )
+                        })?;
+                    if !arguments.is_object() {
+                        return invalid(format!(
+                            "assistant tool call '{}' arguments must be a JSON object",
+                            call.call_id
+                        ));
+                    }
+                    if !seen_tool_calls.insert(call.call_id.as_str()) {
+                        return invalid(format!(
+                            "duplicate assistant tool call id '{}'",
+                            call.call_id
+                        ));
+                    }
+                    pending_tool_calls.insert(call.call_id.as_str());
+                }
+            }
+            Role::Tool => {
+                if !message.tool_calls.is_empty() {
+                    return invalid(format!("tool message {index} must not emit tool calls"));
+                }
+                let Some(call_id) = message.tool_call_id.as_deref() else {
+                    return invalid(format!("tool message {index} requires a tool_call_id"));
+                };
+                if !pending_tool_calls.remove(call_id) {
+                    return invalid(format!(
+                        "tool message {index} has no matching preceding assistant tool call"
+                    ));
+                }
+            }
+            Role::System | Role::User => {
+                if message.tool_call_id.is_some() || !message.tool_calls.is_empty() {
+                    return invalid(format!(
+                        "non-assistant message {index} must not contain tool-call metadata"
+                    ));
+                }
+            }
+        }
+    }
+    if !pending_tool_calls.is_empty() {
+        return invalid("assistant tool calls are missing their tool results".to_string());
+    }
+    Ok(())
 }
 
 fn validate_media_type(media_type: &str) -> Result<()> {
@@ -435,6 +527,21 @@ pub struct CompletionResponse {
     pub finish_reason: FinishReason,
 }
 
+/// One update yielded by a completion stream.
+///
+/// Text remains tainted exactly like buffered completion output.
+/// Usage and finish metadata are optional because providers may
+/// report them in a separate terminal event or not at all.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletionStreamChunk {
+    /// Newly generated model text, if this update contains text.
+    pub delta: Option<Untrusted<String>>,
+    /// Cumulative or terminal usage metrics reported by the provider.
+    pub usage: Option<UsageMetrics>,
+    /// Set when the provider reports that generation has finished.
+    pub finish_reason: Option<FinishReason>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,6 +562,7 @@ mod tests {
             role: Role::User,
             parts: vec![],
             tool_call_id: None,
+            tool_calls: Vec::new(),
         }]);
         assert!(req.validate().is_err());
     }
@@ -505,6 +613,7 @@ mod tests {
                     source,
                 }],
                 tool_call_id: None,
+                tool_calls: Vec::new(),
             }])
         };
         assert!(
@@ -545,5 +654,76 @@ mod tests {
         req.preferred_capabilities = vec![(cap, 0)];
         assert!(req.validate().is_err());
         Ok(())
+    }
+
+    #[test]
+    fn validates_assistant_tool_call_history_order() -> Result<()> {
+        let call = ToolCall {
+            call_id: "call_1".to_string(),
+            name: "wordcount".to_string(),
+            arguments_json: r#"{"text":"hello"}"#.to_string(),
+        };
+        let valid = CompletionRequest::new(vec![
+            Message::text(Role::User, "count words"),
+            Message::assistant_tool_calls(vec![call.clone()]),
+            Message {
+                role: Role::Tool,
+                parts: vec![ContentPart::Text {
+                    text: r#"{"words":1}"#.to_string(),
+                }],
+                tool_call_id: Some("call_1".to_string()),
+                tool_calls: Vec::new(),
+            },
+            Message::text(Role::Assistant, "There is one word."),
+        ]);
+        valid.validate()?;
+
+        let orphan = CompletionRequest::new(vec![Message {
+            role: Role::Tool,
+            parts: vec![ContentPart::Text {
+                text: "{}".to_string(),
+            }],
+            tool_call_id: Some("call_1".to_string()),
+            tool_calls: Vec::new(),
+        }]);
+        assert!(orphan.validate().is_err());
+
+        let missing_result = CompletionRequest::new(vec![
+            Message::assistant_tool_calls(vec![call.clone()]),
+            Message::text(Role::User, "skip the tool"),
+        ]);
+        assert!(missing_result.validate().is_err());
+
+        let wrong_result = CompletionRequest::new(vec![
+            Message::assistant_tool_calls(vec![call]),
+            Message {
+                role: Role::Tool,
+                parts: vec![ContentPart::Text {
+                    text: "{}".to_string(),
+                }],
+                tool_call_id: Some("different_call".to_string()),
+                tool_calls: Vec::new(),
+            },
+        ]);
+        assert!(wrong_result.validate().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_invalid_assistant_tool_call_payloads() {
+        for (call_id, name, arguments_json) in [
+            ("", "wordcount", "{}"),
+            ("call_1", "invalid name", "{}"),
+            ("call_1", "wordcount", "{"),
+            ("call_1", "wordcount", "[]"),
+        ] {
+            let request =
+                CompletionRequest::new(vec![Message::assistant_tool_calls(vec![ToolCall {
+                    call_id: call_id.to_string(),
+                    name: name.to_string(),
+                    arguments_json: arguments_json.to_string(),
+                }])]);
+            assert!(request.validate().is_err());
+        }
     }
 }

@@ -923,7 +923,7 @@ mod tests {
     }
 
     #[test]
-    fn component_importing_filesystem_is_rejected_at_load() -> Result<()> {
+    fn component_importing_wasi_is_rejected_under_none_grant() -> Result<()> {
         let wat_src = r#"
             (component
                 (import "wasi:filesystem/types@0.2.0" (instance
@@ -932,7 +932,11 @@ mod tests {
         let wasm = wat::parse_str(wat_src)
             .map_err(|e| RustyError::new(ErrorKind::Internal, e.to_string()))?;
         let engine = SandboxEngine::new()?;
-        let res = engine.load_tool_plugin("evil", &wasm, SandboxPolicy::default());
+        let policy = SandboxPolicy {
+            wasi_grant: WasiGrant::None,
+            ..SandboxPolicy::default()
+        };
+        let res = engine.load_tool_plugin("evil", &wasm, policy);
         assert!(res.is_err());
         if let Err(err) = res {
             assert_eq!(err.kind(), ErrorKind::PermissionDenied);

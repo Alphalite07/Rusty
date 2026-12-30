@@ -16,6 +16,7 @@ publish = false
 criterion = { workspace = true }
 proptest = { workspace = true }
 rusty-ai = { workspace = true, features = ["sandboxed-tools"] }
+rusty-ai-cloud = { workspace = true }
 rusty-core = { workspace = true, features = ["std", "serde"] }
 rusty-interop = { workspace = true, features = ["rkyv-ipc", "arrow"] }
 rusty-perf = { workspace = true }
@@ -24,6 +25,7 @@ rusty-sandbox = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 trybuild = { workspace = true }
+tokio = { workspace = true }
 wat = { workspace = true }
 
 # gungraun is Linux/valgrind-only; keep it out of macOS/Windows

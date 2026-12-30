@@ -1,0 +1,8 @@
+# Reproducible toolchain for the workspace (MSRV == verified toolchain).
+# Nightly is used only ad hoc for `cargo +nightly miri` / `cargo +nightly fuzz`,
+# never for building library crates.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-wasip2"]

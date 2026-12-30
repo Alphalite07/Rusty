@@ -7,29 +7,28 @@
 //! plaintext socket; a loopback `https://` proxy is still accepted
 //! (and classified local) for operators who terminate TLS locally.
 //!
-//! Feature honesty: structured output is *not* implemented (no
-//! tool-forcing emulation), so a request carrying it fails with
-//! [`ErrorKind::CapabilityUnavailable`] instead of being silently
-//! degraded, and the capability set does not advertise JSON-schema
-//! or grammar support. Temperature is limited to Anthropic's
-//! `0.0..=1.0` range and rejected locally above it.
+//! Structured JSON output uses Anthropic's native `output_config`
+//! format only when explicitly enabled for a model known to support
+//! it. Strict grammar-required requests remain rejected because this
+//! provider does not claim the distinct grammar-constrained
+//! capability. Temperature is limited to Anthropic's `0.0..=1.0`
+//! range and rejected locally above it.
 //!
-//! Known limitation, inherited from `rusty-ai`'s message model: an
-//! assistant message cannot carry the `tool_use` blocks it
-//! originally emitted, so multi-turn tool history is replayed as
-//! assistant text plus `tool_result` blocks. Consecutive tool
-//! messages are merged into a single user turn, as the API
-//! requires.
+//! Assistant messages preserve prior `tool_use` blocks, and
+//! consecutive `tool_result` messages merge into one user turn as
+//! the API requires.
 
 use std::time::Duration;
 
 use rusty_ai::types::MAX_ID_BYTES;
 use rusty_ai::{
-    AiProvider, BoxFuture, CompletionRequest, CompletionResponse, ContentPart, FinishReason,
-    MediaSource, Message, Role, ToolCall, UsageMetrics,
+    AiProvider, BoxFuture, CompletionRequest, CompletionResponse, CompletionStream,
+    CompletionStreamChunk, ContentPart, FinishReason, MediaSource, Message, Role, ToolCall,
+    ToolDefinition, UsageMetrics,
 };
 use rusty_core::{
-    CapabilitySet, ErrorKind, Result, Retryability, RustyError, SecretString, untrusted_ai_output,
+    CapabilitySet, ErrorKind, Result, Retryability, RustyError, SecretString, ShutdownToken,
+    untrusted_ai_output,
 };
 use serde_json::{Value, json};
 
@@ -71,6 +70,11 @@ pub struct AnthropicConfig {
     /// Advertise and accept image input. Requests with images are
     /// rejected locally when this is `false`.
     pub supports_vision: bool,
+    /// Advertise and accept native JSON-schema output. Enable only
+    /// when the configured Anthropic model supports structured
+    /// outputs; this does not enable the separate strict grammar
+    /// capability.
+    pub supports_json_schema: bool,
 }
 
 impl AnthropicConfig {
@@ -87,6 +91,7 @@ impl AnthropicConfig {
             api_key,
             timeout: DEFAULT_TIMEOUT,
             supports_vision: true,
+            supports_json_schema: false,
         }
     }
 }
@@ -161,6 +166,46 @@ impl AnthropicProvider {
         }
         decode_response(&self.config, &value)
     }
+
+    async fn stream_inner(
+        &self,
+        request: &CompletionRequest,
+        shutdown: ShutdownToken,
+    ) -> Result<Box<dyn CompletionStream>> {
+        request.validate()?;
+        if !request.tools.is_empty() {
+            return Err(capability_error(
+                "streaming tool-use deltas are not supported by this provider",
+            ));
+        }
+        if shutdown.is_cancelled() {
+            return Err(RustyError::new(
+                ErrorKind::Cancelled,
+                "provider streaming was cancelled before the request",
+            ));
+        }
+        let mut body = encode_request(&self.config, request)?;
+        if let Some(object) = body.as_object_mut() {
+            object.insert("stream".to_string(), Value::Bool(true));
+        }
+        let url = format!("{}/v1/messages", self.endpoint.base_url());
+        let builder = self
+            .client
+            .post(&url)
+            .header("x-api-key", self.config.api_key.expose_secret())
+            .header("anthropic-version", ANTHROPIC_VERSION)
+            .json(&body);
+        let response = http_guard::send_sse(builder, Some(&self.config.api_key)).await?;
+        Ok(Box::new(AnthropicSseStream {
+            reader: http_guard::SseReader::new(response, shutdown),
+            provider_id: self.config.provider_id.clone(),
+            model_id: self.config.model.clone(),
+            input_tokens: None,
+            output_tokens: None,
+            finish_reason: None,
+            finished: false,
+        }))
+    }
 }
 
 impl AiProvider for AnthropicProvider {
@@ -174,7 +219,7 @@ impl AiProvider for AnthropicProvider {
         http_guard::build_capabilities(
             self.endpoint.locality(),
             self.config.supports_vision,
-            false,
+            self.config.supports_json_schema,
             true,
         )
     }
@@ -185,6 +230,172 @@ impl AiProvider for AnthropicProvider {
     ) -> BoxFuture<'a, Result<CompletionResponse>> {
         Box::pin(self.complete_inner(request))
     }
+
+    fn stream<'a>(
+        &'a self,
+        request: &'a CompletionRequest,
+        shutdown: ShutdownToken,
+    ) -> BoxFuture<'a, Result<Box<dyn CompletionStream>>> {
+        Box::pin(async move { self.stream_inner(request, shutdown).await })
+    }
+}
+
+struct AnthropicSseStream {
+    reader: http_guard::SseReader,
+    provider_id: String,
+    model_id: String,
+    input_tokens: Option<u64>,
+    output_tokens: Option<u64>,
+    finish_reason: Option<FinishReason>,
+    finished: bool,
+}
+
+impl CompletionStream for AnthropicSseStream {
+    fn next(&mut self) -> BoxFuture<'_, Result<Option<CompletionStreamChunk>>> {
+        Box::pin(async move {
+            if self.finished {
+                return Ok(None);
+            }
+            loop {
+                let Some(event) = self.reader.next_event().await? else {
+                    return Err(upstream("Anthropic SSE stream ended before message_stop"));
+                };
+                if let Some(update) = self.decode_event(&event)? {
+                    return Ok(Some(update));
+                }
+                if self.finished {
+                    return Ok(None);
+                }
+            }
+        })
+    }
+}
+
+impl AnthropicSseStream {
+    fn decode_event(
+        &mut self,
+        event: &http_guard::SseEvent,
+    ) -> Result<Option<CompletionStreamChunk>> {
+        let value: Value = serde_json::from_str(&event.data)
+            .map_err(|_| upstream("Anthropic SSE event is not valid JSON"))?;
+        let kind = value
+            .get("type")
+            .and_then(Value::as_str)
+            .or(event.event.as_deref());
+        match kind {
+            Some("error") => Err(upstream("Anthropic returned an error during streaming")),
+            Some("message_start") => Ok(self.message_start(&value)),
+            Some("content_block_delta") => self.content_delta(&value),
+            Some("message_delta") => Ok(self.message_delta(&value)),
+            Some("message_stop") => {
+                if self.finish_reason.is_none() {
+                    return Err(upstream("Anthropic stream ended without a stop reason"));
+                }
+                self.finished = true;
+                Ok(None)
+            }
+            Some("content_block_start")
+                if value
+                    .get("content_block")
+                    .and_then(|block| block.get("type"))
+                    .and_then(Value::as_str)
+                    == Some("tool_use") =>
+            {
+                Err(upstream(
+                    "provider emitted a tool-use block, which is not supported by this stream API",
+                ))
+            }
+            Some(_) | None => Ok(None),
+        }
+    }
+
+    fn message_start(&mut self, value: &Value) -> Option<CompletionStreamChunk> {
+        self.input_tokens = value
+            .get("message")
+            .and_then(|message| message.get("usage"))
+            .and_then(|usage| usage.get("input_tokens"))
+            .and_then(Value::as_u64);
+        self.input_tokens.map(|input_tokens| CompletionStreamChunk {
+            delta: None,
+            usage: Some(UsageMetrics {
+                input_tokens,
+                output_tokens: 0,
+            }),
+            finish_reason: None,
+        })
+    }
+
+    fn content_delta(&self, value: &Value) -> Result<Option<CompletionStreamChunk>> {
+        let delta = value.get("delta");
+        if delta
+            .and_then(|delta| delta.get("type"))
+            .and_then(Value::as_str)
+            == Some("input_json_delta")
+        {
+            return Err(upstream(
+                "provider emitted tool-input deltas, which are not supported by this stream API",
+            ));
+        }
+        let text = delta
+            .filter(|delta| delta.get("type").and_then(Value::as_str) == Some("text_delta"))
+            .and_then(|delta| delta.get("text"))
+            .and_then(Value::as_str)
+            .filter(|text| !text.is_empty());
+        Ok(text.map(|text| CompletionStreamChunk {
+            delta: Some(untrusted_ai_output(
+                format!("{}/{}", self.provider_id, self.model_id),
+                text.to_string(),
+            )),
+            usage: None,
+            finish_reason: None,
+        }))
+    }
+
+    fn message_delta(&mut self, value: &Value) -> Option<CompletionStreamChunk> {
+        if let Some(reason) = value
+            .get("delta")
+            .and_then(|delta| delta.get("stop_reason"))
+            .and_then(Value::as_str)
+        {
+            self.finish_reason = Some(decode_finish_reason(reason));
+        }
+        self.output_tokens = value
+            .get("usage")
+            .and_then(|usage| usage.get("output_tokens"))
+            .and_then(Value::as_u64)
+            .or(self.output_tokens);
+        if self.finish_reason.is_none()
+            && self.input_tokens.is_none()
+            && self.output_tokens.is_none()
+        {
+            return None;
+        }
+        Some(CompletionStreamChunk {
+            delta: None,
+            usage: stream_usage(self.input_tokens, self.output_tokens),
+            finish_reason: self.finish_reason,
+        })
+    }
+}
+
+fn decode_finish_reason(reason: &str) -> FinishReason {
+    match reason {
+        "end_turn" | "stop_sequence" => FinishReason::Stop,
+        "max_tokens" => FinishReason::Length,
+        "tool_use" => FinishReason::ToolCalls,
+        "refusal" => FinishReason::ContentFiltered,
+        _ => FinishReason::Other,
+    }
+}
+
+fn stream_usage(input_tokens: Option<u64>, output_tokens: Option<u64>) -> Option<UsageMetrics> {
+    if input_tokens.is_none() && output_tokens.is_none() {
+        return None;
+    }
+    Some(UsageMetrics {
+        input_tokens: input_tokens.unwrap_or(0),
+        output_tokens: output_tokens.unwrap_or(0),
+    })
 }
 
 fn capability_error(message: &str) -> RustyError {
@@ -201,10 +412,18 @@ fn invalid(message: String) -> RustyError {
 /// `tool_result` blocks. Unsupported features are errors, never
 /// silently dropped.
 fn encode_request(config: &AnthropicConfig, request: &CompletionRequest) -> Result<Value> {
-    if request.structured_output.is_some() {
-        return Err(capability_error(
-            "structured output is not implemented for the Anthropic provider",
-        ));
+    request.validate()?;
+    if let Some(spec) = &request.structured_output {
+        if spec.require_native_grammar {
+            return Err(capability_error(
+                "grammar-constrained decoding is not supported by this provider",
+            ));
+        }
+        if !config.supports_json_schema {
+            return Err(capability_error(
+                "JSON-schema response mode is disabled in this provider's config",
+            ));
+        }
     }
     if let Some(temperature) = request.temperature
         && temperature > 1.0
@@ -273,24 +492,40 @@ fn encode_request(config: &AnthropicConfig, request: &CompletionRequest) -> Resu
             object.insert("system".to_string(), json!(system_parts.join("\n\n")));
         }
         if !request.tools.is_empty() {
-            let tools: Vec<Value> = request
-                .tools
-                .iter()
-                .map(|tool| {
-                    json!({
-                        "name": tool.name,
-                        "description": tool.description,
-                        "input_schema": tool.input_schema,
-                    })
-                })
-                .collect();
-            object.insert("tools".to_string(), Value::Array(tools));
+            object.insert(
+                "tools".to_string(),
+                Value::Array(encode_tool_definitions(&request.tools)),
+            );
+        }
+        if let Some(spec) = &request.structured_output {
+            object.insert(
+                "output_config".to_string(),
+                json!({
+                    "format": {
+                        "type": "json_schema",
+                        "schema": spec.json_schema,
+                    }
+                }),
+            );
         }
         if let Some(temperature) = request.temperature {
             object.insert("temperature".to_string(), json!(temperature));
         }
     }
     Ok(body)
+}
+
+fn encode_tool_definitions(tools: &[ToolDefinition]) -> Vec<Value> {
+    tools
+        .iter()
+        .map(|tool| {
+            json!({
+                "name": tool.name,
+                "description": tool.description,
+                "input_schema": tool.input_schema,
+            })
+        })
+        .collect()
 }
 
 fn encode_tool_result(message: &Message) -> Result<Value> {
@@ -349,6 +584,22 @@ fn encode_turn(config: &AnthropicConfig, message: &Message) -> Result<Value> {
                 ));
             }
             _ => return Err(capability_error("unsupported content part")),
+        }
+    }
+    if message.role == Role::Assistant {
+        for call in &message.tool_calls {
+            let input = serde_json::from_str::<Value>(&call.arguments_json).map_err(|error| {
+                invalid(format!(
+                    "assistant tool call '{}' has invalid JSON arguments: {error}",
+                    call.call_id
+                ))
+            })?;
+            blocks.push(json!({
+                "type": "tool_use",
+                "id": call.call_id,
+                "name": call.name,
+                "input": input,
+            }));
         }
     }
     if blocks.is_empty() {
@@ -517,7 +768,8 @@ fn decode_response(config: &AnthropicConfig, value: &Value) -> Result<Completion
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rusty_ai::{StructuredOutputSpec, ToolDefinition};
+    use rusty_ai::StructuredOutputSpec;
+    use rusty_core::CapabilityId;
 
     fn config() -> AnthropicConfig {
         AnthropicConfig::new("claude-test", SecretString::new("sk-ant-secret"))
@@ -574,12 +826,25 @@ mod tests {
             Message::text(Role::System, "be terse"),
             Message::text(Role::System, "cite sources"),
             Message::text(Role::User, "weather?"),
+            Message::assistant_tool_calls(vec![
+                ToolCall {
+                    call_id: "toolu_1".to_string(),
+                    name: "weather".to_string(),
+                    arguments_json: "{}".to_string(),
+                },
+                ToolCall {
+                    call_id: "toolu_2".to_string(),
+                    name: "temperature".to_string(),
+                    arguments_json: "{}".to_string(),
+                },
+            ]),
             Message {
                 role: Role::Tool,
                 parts: vec![ContentPart::Text {
                     text: "sunny".to_string(),
                 }],
                 tool_call_id: Some("toolu_1".to_string()),
+                tool_calls: Vec::new(),
             },
             Message {
                 role: Role::Tool,
@@ -587,6 +852,7 @@ mod tests {
                     text: "21C".to_string(),
                 }],
                 tool_call_id: Some("toolu_2".to_string()),
+                tool_calls: Vec::new(),
             },
             Message::text(Role::Assistant, "checking"),
         ]);
@@ -594,12 +860,169 @@ mod tests {
         assert_eq!(body["system"], "be terse\n\ncite sources");
         assert_eq!(body["max_tokens"], DEFAULT_MAX_TOKENS);
         assert_eq!(body["messages"][0]["role"], "user");
+        assert_eq!(body["messages"][1]["role"], "assistant");
+        assert_eq!(body["messages"][1]["content"][0]["type"], "tool_use");
         // Two consecutive tool messages merge into one user turn.
-        assert_eq!(body["messages"][1]["role"], "user");
-        assert_eq!(body["messages"][1]["content"][0]["type"], "tool_result");
-        assert_eq!(body["messages"][1]["content"][0]["tool_use_id"], "toolu_1");
-        assert_eq!(body["messages"][1]["content"][1]["tool_use_id"], "toolu_2");
-        assert_eq!(body["messages"][2]["role"], "assistant");
+        assert_eq!(body["messages"][2]["role"], "user");
+        assert_eq!(body["messages"][2]["content"][0]["type"], "tool_result");
+        assert_eq!(body["messages"][2]["content"][0]["tool_use_id"], "toolu_1");
+        assert_eq!(body["messages"][2]["content"][1]["tool_use_id"], "toolu_2");
+        assert_eq!(body["messages"][3]["role"], "assistant");
+        assert_eq!(body["messages"][3]["content"][0]["type"], "text");
+        Ok(())
+    }
+
+    #[test]
+    fn encodes_assistant_tool_use_history() -> Result<()> {
+        let request = CompletionRequest::new(vec![
+            Message::text(Role::User, "count words"),
+            Message::assistant_tool_calls(vec![ToolCall {
+                call_id: "toolu_1".to_string(),
+                name: "wordcount".to_string(),
+                arguments_json: r#"{"text":"hello world"}"#.to_string(),
+            }]),
+            Message {
+                role: Role::Tool,
+                parts: vec![ContentPart::Text {
+                    text: r#"{"words":2}"#.to_string(),
+                }],
+                tool_call_id: Some("toolu_1".to_string()),
+                tool_calls: Vec::new(),
+            },
+        ]);
+        let body = encode_request(&config(), &request)?;
+        assert_eq!(body["messages"][1]["role"], "assistant");
+        assert_eq!(body["messages"][1]["content"][0]["type"], "tool_use");
+        assert_eq!(body["messages"][1]["content"][0]["id"], "toolu_1");
+        assert_eq!(
+            body["messages"][1]["content"][0]["input"]["text"],
+            "hello world"
+        );
+        assert_eq!(body["messages"][2]["role"], "user");
+        assert_eq!(body["messages"][2]["content"][0]["type"], "tool_result");
+        Ok(())
+    }
+
+    #[test]
+    fn supports_opt_in_json_schema_but_rejects_strict_grammar() -> Result<()> {
+        let mut configured = config();
+        configured.supports_json_schema = true;
+        let provider = AnthropicProvider::new(configured.clone())?;
+        let json_schema = CapabilityId::parse(rusty_ai::provider::caps::JSON_SCHEMA)?;
+        assert!(
+            provider
+                .capabilities()
+                .get(&json_schema)
+                .is_some_and(|cap| cap.status.is_usable())
+        );
+
+        let mut request =
+            CompletionRequest::new(vec![Message::text(Role::User, "respond as JSON")]);
+        request.structured_output = Some(StructuredOutputSpec {
+            schema_name: "answer".to_string(),
+            json_schema: json!({"type": "object", "properties": {"answer": {"type": "string"}}}),
+            require_native_grammar: false,
+        });
+        let body = encode_request(&configured, &request)?;
+        assert_eq!(body["output_config"]["format"]["type"], "json_schema");
+        assert_eq!(body["output_config"]["format"]["schema"]["type"], "object");
+
+        if let Some(spec) = request.structured_output.as_mut() {
+            spec.require_native_grammar = true;
+        }
+        assert_eq!(
+            encode_request(&configured, &request)
+                .err()
+                .map(|error| error.kind()),
+            Some(ErrorKind::CapabilityUnavailable)
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn decodes_bounded_anthropic_sse_updates() -> Result<()> {
+        let body = concat!(
+            "event: message_start\n",
+            "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":4}}}\n\n",
+            "event: content_block_delta\n",
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"hello\"}}\n\n",
+            "event: message_delta\n",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":2}}\n\n",
+            "event: message_stop\n",
+            "data: {\"type\":\"message_stop\"}\n\n",
+        );
+        let listener = std::net::TcpListener::bind("127.0.0.1:0")
+            .map_err(|error| RustyError::new(ErrorKind::Internal, format!("bind: {error}")))?;
+        let address = listener
+            .local_addr()
+            .map_err(|error| RustyError::new(ErrorKind::Internal, format!("address: {error}")))?;
+        let handle = std::thread::spawn(move || {
+            if let Ok((mut client, _)) = listener.accept() {
+                let mut request = [0_u8; 1024];
+                let _ = std::io::Read::read(&mut client, &mut request);
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = std::io::Write::write_all(&mut client, response.as_bytes());
+            }
+        });
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .map_err(|error| RustyError::new(ErrorKind::Internal, error.to_string()))?;
+        let response = client
+            .get(format!("http://{address}"))
+            .send()
+            .await
+            .map_err(|error| RustyError::new(ErrorKind::Internal, error.to_string()))?;
+        let controller = rusty_core::ShutdownController::new();
+        let mut stream = AnthropicSseStream {
+            reader: http_guard::SseReader::new(response, controller.token()),
+            provider_id: "anthropic-test".to_string(),
+            model_id: "claude-test".to_string(),
+            input_tokens: None,
+            output_tokens: None,
+            finish_reason: None,
+            finished: false,
+        };
+
+        let usage = stream
+            .next()
+            .await?
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "missing initial usage"))?;
+        assert_eq!(
+            usage.usage,
+            Some(UsageMetrics {
+                input_tokens: 4,
+                output_tokens: 0,
+            })
+        );
+        let delta = stream
+            .next()
+            .await?
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "missing text delta"))?;
+        let text = delta
+            .delta
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "missing tainted text"))?
+            .validate_with(Ok::<String, String>)?;
+        assert_eq!(text.get(), "hello");
+        let finish = stream
+            .next()
+            .await?
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "missing finish event"))?;
+        assert_eq!(finish.finish_reason, Some(FinishReason::Stop));
+        assert_eq!(
+            finish.usage,
+            Some(UsageMetrics {
+                input_tokens: 4,
+                output_tokens: 2,
+            })
+        );
+        assert!(stream.next().await?.is_none());
+        handle
+            .join()
+            .map_err(|_| RustyError::new(ErrorKind::Internal, "SSE server thread panicked"))?;
         Ok(())
     }
 
@@ -655,6 +1078,7 @@ mod tests {
                     source: MediaSource::Base64("aGVsbG8=".to_string()),
                 }],
                 tool_call_id: None,
+                tool_calls: Vec::new(),
             },
             Message::text(Role::User, "hi"),
         ]);
@@ -667,6 +1091,7 @@ mod tests {
                 source: MediaSource::Base64("aGVsbG8=".to_string()),
             }],
             tool_call_id: None,
+            tool_calls: Vec::new(),
         }]);
         assert!(encode_request(&config(), &audio).is_err());
 
@@ -687,6 +1112,7 @@ mod tests {
                     source,
                 }],
                 tool_call_id: None,
+                tool_calls: Vec::new(),
             }])
         };
         let body = encode_request(

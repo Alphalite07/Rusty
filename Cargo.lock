@@ -5354,6 +5354,7 @@ dependencies = [
  "rusty-ai",
  "rusty-core",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 
@@ -5449,6 +5450,7 @@ dependencies = [
  "gungraun",
  "proptest",
  "rusty-ai",
+ "rusty-ai-cloud",
  "rusty-core",
  "rusty-interop",
  "rusty-perf",
@@ -5456,6 +5458,7 @@ dependencies = [
  "rusty-sandbox",
  "serde",
  "serde_json",
+ "tokio",
  "trybuild",
  "wat",
 ]

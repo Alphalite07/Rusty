@@ -29,9 +29,10 @@ pub enum WasiGrant {
     /// Registers WASI Preview 2 with a null context: no environment
     /// variables, no arguments, no preopened directories, closed stdin,
     /// sink stdout/stderr, and TCP, UDP, and IP name lookup explicitly
-    /// disabled. Note this is not zero authority: host wall/monotonic
-    /// clocks and the host RNG remain reachable through WASI. Requires
-    /// the `wasi-p2` crate feature.
+    /// disabled. This is not zero authority: host wall/monotonic clocks
+    /// and the host RNG remain reachable through WASI, exposing
+    /// nondeterministic host state to the guest. Requires the `wasi-p2`
+    /// crate feature.
     #[cfg(feature = "wasi-p2")]
     MinimalNullContext,
 }

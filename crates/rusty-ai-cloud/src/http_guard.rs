@@ -29,13 +29,15 @@
 //! guarantees is that the configured URL cannot be smuggled into a
 //! different scheme, host, or credential than the one written down.
 
+use std::future::{Future, poll_fn};
+use std::task::Poll;
 use std::time::Duration;
 
 use rusty_ai::caps;
 use rusty_ai::types::{MAX_ID_BYTES, validate_tool_name};
 use rusty_core::{
     CapabilityDescriptor, CapabilityId, CapabilitySet, ErrorKind, Result, Retryability, RustyError,
-    SecretString,
+    SecretString, ShutdownToken,
 };
 use serde_json::Value;
 
@@ -57,6 +59,8 @@ pub const MAX_MEDIA_PAYLOAD_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_TOOL_CALLS: usize = 64;
 /// Maximum length, in bytes, of one tool call's arguments JSON.
 pub const MAX_TOOL_ARGUMENTS_BYTES: usize = 256 * 1024;
+/// Maximum size of one SSE frame, excluding its separator.
+pub const MAX_SSE_FRAME_BYTES: usize = 64 * 1024;
 
 /// Shortest accepted request timeout.
 pub const MIN_TIMEOUT: Duration = Duration::from_secs(1);
@@ -696,6 +700,189 @@ pub(crate) async fn send_json(
     Ok(buf)
 }
 
+/// Sends a streaming JSON request and validates its status and
+/// advertised response size before exposing the body reader.
+pub(crate) async fn send_sse(
+    request: reqwest::RequestBuilder,
+    api_key: Option<&SecretString>,
+) -> Result<reqwest::Response> {
+    let mut response = request
+        .send()
+        .await
+        .map_err(|err| classify_transport_error(&err))?;
+    let status = response.status().as_u16();
+    if !(200..300).contains(&status) {
+        let mut buf: Vec<u8> = Vec::new();
+        while let Ok(Some(chunk)) = response.chunk().await {
+            let room = MAX_ERROR_BODY_BYTES.saturating_sub(buf.len());
+            if room == 0 {
+                break;
+            }
+            buf.extend_from_slice(&chunk[..chunk.len().min(room)]);
+            if buf.len() >= MAX_ERROR_BODY_BYTES {
+                break;
+            }
+        }
+        let body = String::from_utf8_lossy(&buf);
+        let scrubbed = scrub_secret(&body, api_key.map(SecretString::expose_secret));
+        return Err(classify_http_status(status, &scrubbed));
+    }
+    if let Some(length) = response.content_length()
+        && length > MAX_RESPONSE_BYTES as u64
+    {
+        return Err(RustyError::new(
+            ErrorKind::UpstreamFailure,
+            format!(
+                "provider streaming response Content-Length {length} exceeds {MAX_RESPONSE_BYTES} byte cap"
+            ),
+        )
+        .with_retryability(Retryability::NonRetryable));
+    }
+    Ok(response)
+}
+
+/// A parsed server-sent event. Unknown SSE fields are intentionally
+/// ignored, while `data` is kept verbatim for provider-specific JSON
+/// decoding.
+pub(crate) struct SseEvent {
+    pub event: Option<String>,
+    pub data: String,
+}
+
+/// Incremental SSE body parser with total-response and per-frame caps.
+pub(crate) struct SseReader {
+    response: reqwest::Response,
+    shutdown: ShutdownToken,
+    buffered: Vec<u8>,
+    received_bytes: usize,
+    ended: bool,
+}
+
+impl SseReader {
+    pub(crate) fn new(response: reqwest::Response, shutdown: ShutdownToken) -> Self {
+        Self {
+            response,
+            shutdown,
+            buffered: Vec::new(),
+            received_bytes: 0,
+            ended: false,
+        }
+    }
+
+    pub(crate) async fn next_event(&mut self) -> Result<Option<SseEvent>> {
+        loop {
+            if self.shutdown.is_cancelled() {
+                return Err(stream_cancelled());
+            }
+            if let Some(frame) = take_sse_frame(&mut self.buffered)? {
+                let event = parse_sse_frame(&frame)?;
+                if !event.data.is_empty() {
+                    return Ok(Some(event));
+                }
+                continue;
+            }
+            if self.buffered.len() > MAX_SSE_FRAME_BYTES {
+                return Err(sse_failure("provider SSE frame exceeds the frame-size cap"));
+            }
+            if self.ended {
+                if self.buffered.is_empty() {
+                    return Ok(None);
+                }
+                return Err(sse_failure(
+                    "provider SSE stream ended with a truncated frame",
+                ));
+            }
+
+            let Some(chunk) = self.next_chunk().await? else {
+                self.ended = true;
+                continue;
+            };
+            self.received_bytes = self.received_bytes.saturating_add(chunk.len());
+            if self.received_bytes > MAX_RESPONSE_BYTES {
+                return Err(sse_failure(
+                    "provider streaming response exceeds the total body-size cap",
+                ));
+            }
+            self.buffered.extend_from_slice(&chunk);
+        }
+    }
+
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>> {
+        let response = &mut self.response;
+        let shutdown = self.shutdown.clone();
+        let mut chunk = Box::pin(response.chunk());
+        let mut cancelled = Box::pin(shutdown.cancelled());
+        poll_fn(move |cx| {
+            if cancelled.as_mut().poll(cx).is_ready() {
+                return Poll::Ready(Err(stream_cancelled()));
+            }
+            match chunk.as_mut().poll(cx) {
+                Poll::Ready(Ok(Some(bytes))) => Poll::Ready(Ok(Some(bytes.to_vec()))),
+                Poll::Ready(Ok(None)) => Poll::Ready(Ok(None)),
+                Poll::Ready(Err(error)) => Poll::Ready(Err(classify_transport_error(&error))),
+                Poll::Pending => Poll::Pending,
+            }
+        })
+        .await
+    }
+}
+
+fn take_sse_frame(buffered: &mut Vec<u8>) -> Result<Option<Vec<u8>>> {
+    let lf = buffered.windows(2).position(|window| window == b"\n\n");
+    let crlf = buffered
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .map(|index| (index, 4));
+    let delimiter = match (lf.map(|index| (index, 2)), crlf) {
+        (Some(lf), Some(crlf)) => Some(if lf.0 <= crlf.0 { lf } else { crlf }),
+        (Some(lf), None) => Some(lf),
+        (None, Some(crlf)) => Some(crlf),
+        (None, None) => None,
+    };
+    let Some((index, separator_len)) = delimiter else {
+        return Ok(None);
+    };
+    if index > MAX_SSE_FRAME_BYTES {
+        return Err(sse_failure("provider SSE frame exceeds the frame-size cap"));
+    }
+    let frame_len = index + separator_len;
+    let frame: Vec<u8> = buffered.drain(..frame_len).collect();
+    Ok(Some(frame[..index].to_vec()))
+}
+
+fn parse_sse_frame(frame: &[u8]) -> Result<SseEvent> {
+    let text = std::str::from_utf8(frame)
+        .map_err(|_| sse_failure("provider SSE frame is not valid UTF-8"))?;
+    let mut event = None;
+    let mut data = Vec::new();
+    for line in text.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.starts_with(':') || line.is_empty() {
+            continue;
+        }
+        let (field, value) = line.split_once(':').unwrap_or((line, ""));
+        let value = value.strip_prefix(' ').unwrap_or(value);
+        match field {
+            "event" => event = Some(value.to_string()),
+            "data" => data.push(value),
+            _ => {}
+        }
+    }
+    Ok(SseEvent {
+        event,
+        data: data.join("\n"),
+    })
+}
+
+fn sse_failure(message: &str) -> RustyError {
+    RustyError::new(ErrorKind::UpstreamFailure, message.to_string())
+        .with_retryability(Retryability::NonRetryable)
+}
+
+fn stream_cancelled() -> RustyError {
+    RustyError::new(ErrorKind::Cancelled, "provider streaming was cancelled")
+}
+
 /// Parses a response body as JSON, mapping malformed payloads to a
 /// non-retryable upstream failure (retrying the identical request
 /// against a provider speaking garbage is not useful; the router
@@ -795,10 +982,9 @@ pub(crate) fn check_media(
 }
 
 /// Builds the honest capability set shared by both providers.
-/// Streaming, grammar-constrained decoding, and audio are always
-/// advertised as unavailable (this crate implements none of them);
-/// vision / JSON-schema / tool-calling follow the config flags;
-/// execution locality follows the validated endpoint.
+/// Streaming is available; grammar-constrained decoding and audio
+/// are unavailable. Vision / JSON-schema / tool-calling follow the
+/// config flags; execution locality follows the validated endpoint.
 pub(crate) fn build_capabilities(
     locality: EndpointLocality,
     supports_vision: bool,
@@ -837,7 +1023,7 @@ pub(crate) fn build_capabilities(
         false,
         "audio input is not implemented",
     );
-    insert(caps::STREAMING, false, "streaming is not implemented");
+    insert(caps::STREAMING, true, "");
     insert(
         caps::GRAMMAR_CONSTRAINED,
         false,
@@ -1046,6 +1232,27 @@ mod tests {
     }
 
     #[test]
+    fn parses_sse_multiline_data_and_crlf_frames() -> Result<()> {
+        let mut bytes = b"event: token\r\ndata: first\r\ndata: second\r\n\r\n".to_vec();
+        let frame = take_sse_frame(&mut bytes)?
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected complete SSE frame"))?;
+        let parsed = parse_sse_frame(&frame)?;
+        assert_eq!(parsed.event.as_deref(), Some("token"));
+        assert_eq!(parsed.data, "first\nsecond");
+        assert_eq!(bytes.len(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_oversized_sse_frame() {
+        let mut bytes = format!("data: {}\n\n", "x".repeat(MAX_SSE_FRAME_BYTES)).into_bytes();
+        assert_eq!(
+            take_sse_frame(&mut bytes).err().map(|error| error.kind()),
+            Some(ErrorKind::UpstreamFailure)
+        );
+    }
+
+    #[test]
     fn client_builds_and_timeout_is_bounded() {
         assert!(build_http_client(DEFAULT_TIMEOUT).is_ok());
         assert!(build_http_client(Duration::ZERO).is_err());
@@ -1085,7 +1292,7 @@ mod tests {
         assert!(!get(&cloud, caps::JSON_SCHEMA)?);
         assert!(get(&cloud, caps::TOOL_CALLING)?);
         assert!(!get(&cloud, caps::MODALITY_AUDIO)?);
-        assert!(!get(&cloud, caps::STREAMING)?);
+        assert!(get(&cloud, caps::STREAMING)?);
         assert!(!get(&cloud, caps::EXECUTION_LOCAL)?);
         assert!(get(&cloud, caps::EXECUTION_CLOUD)?);
 

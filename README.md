@@ -1,5 +1,8 @@
 # Rusty
 
+[![CI](https://github.com/Alphalite07/Rusty/actions/workflows/ci.yml/badge.svg)](https://github.com/Alphalite07/Rusty/actions/workflows/ci.yml)
+[![Hardening](https://github.com/Alphalite07/Rusty/actions/workflows/hardening.yml/badge.svg)](https://github.com/Alphalite07/Rusty/actions/workflows/hardening.yml)
+
 Rusty is an early-stage Rust workspace for capability-negotiated,
 safety-first infrastructure: explicit discovery of what a provider or
 host can actually do, deterministic fallback when it can't, and
@@ -38,6 +41,22 @@ on `rusty-sandbox`); `rusty-ai-cloud` and the optional `mistralrs`
 adapter in `rusty-ai-local` implement `rusty-ai`'s provider trait;
 `rusty-cli` is the `cargo-rusty` developer tool; `rusty` is an
 optional feature-gated facade over the rest.
+
+| Path | Package | Role |
+| --- | --- | --- |
+| `crates/rusty-core` | `rusty-core` | Tier-0: capabilities, errors, secrets, taint, shutdown (`no_std + alloc`) |
+| `crates/rusty-sandbox` | `rusty-sandbox` | Wasmtime 48 zero-WASI component sandbox |
+| `crates/rusty-ai` | `rusty-ai` | Capability router, structured output, cassettes, sandboxed tools |
+| `crates/rusty-ai-cloud` | `rusty-ai-cloud` | OpenAI-compatible and Anthropic HTTP providers |
+| `crates/rusty-ai-local` | `rusty-ai-local` | Hardware probing, verified model store, opt-in mistral.rs |
+| `crates/rusty-runtime` | `rusty-runtime` | Executor abstraction, Tokio/smol adapters |
+| `crates/rusty-interop` | `rusty-interop` | Framing, rkyv IPC, Arrow IPC |
+| `crates/rusty-perf` | `rusty-perf` | Latency histogram, bounded allocator |
+| `crates/rusty-cli` | `rusty-cli` | `cargo-rusty` (`doctor`, `audit`, `eval`) |
+| `crates/rusty` | `rusty` | Opt-in facade |
+| `tests/workspace-suite` | `rusty-workspace-suite` | Cross-crate QA and benchmarks (never published) |
+| `examples/plugins/wordcount-wasm` | `wordcount-wasm` | Standalone `wasm32-wasip2` guest |
+| `fuzz/` | `rusty-fuzz` | Standalone cargo-fuzz package (nightly) |
 
 ### `rusty-core`
 
@@ -84,7 +103,8 @@ tools, on Wasmtime 48 LTS:
   same quotas.
 - The optional `wasi-p2` feature grants a null WASI Preview 2 context
   (no env, arguments, preopens, or network). Host clocks and RNG
-  remain reachable under that grant; it is never the default.
+  remain reachable under that grant, so this is not deterministic or
+  zero-authority execution; it is never the default.
 
 ### `rusty-ai`
 
@@ -105,6 +125,9 @@ adapters live in `rusty-ai-cloud` and `rusty-ai-local`.
   by SHA-256 fingerprints of canonical request JSON, with integrity
   validation, for zero-API-key CI regression tests. Cassettes contain
   raw model output — treat them as potentially sensitive.
+- **Multi-turn tool history and streaming**: assistant tool calls are
+  correlated with required tool results, while provider-neutral
+  streams keep each generated text delta inside `Untrusted<String>`.
 - **Sandboxed tools** (`sandboxed-tools` feature): model tool calls
   are allowlist-checked and executed exclusively inside
   `rusty-sandbox` component sandboxes; outputs return still tainted.
@@ -130,11 +153,13 @@ Groq, vLLM, Ollama, …) and a native Anthropic Messages adapter, over
 - Response bodies are capped while streaming (4 MiB success);
   upstream errors are classified into `RustyError` kinds and
   retryability so the router's fallback policy works.
-- Features a provider cannot honour (audio, native grammar,
-  structured output on Anthropic, …) return an explicit error
-  instead of being silently dropped. Assistant tool-call history
-  cannot be represented in `rusty-ai`'s message type yet; that
-  limitation is documented in both adapters.
+- Features a provider cannot honour (audio and strict
+  grammar-constrained decoding) return an explicit error instead of
+  being silently dropped. Anthropic JSON-schema output is opt-in in
+  `AnthropicConfig` and must match the configured model's support.
+- Prior assistant tool calls are encoded in each provider's native
+  history format. Cloud SSE streaming is bounded and observes
+  cooperative shutdown.
 
 ### `rusty-ai-local`
 
@@ -310,11 +335,19 @@ oldest toolchain this workspace is currently verified against).
 
 ```sh
 cargo fmt --all -- --check
-cargo test --workspace --all-features
+cargo check --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 cargo test -p rusty-core --no-default-features
-cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test -p rusty-sandbox --features wasi-p2
+cargo test -p rusty-ai --features sandboxed-tools
+cargo test -p rusty-interop --features rkyv-ipc,arrow
+cargo test -p rusty-runtime --features tokio,smol
+# Linux all-feature checks, excluding the optional ML adapter:
+cargo test --workspace --exclude rusty-ai-local --exclude rusty --all-features
+cargo clippy --workspace --exclude rusty-ai-local --exclude rusty --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude rusty-ai-local --exclude rusty --all-features --no-deps
 cargo deny check   # optional; requires cargo-deny
 cargo run -p rusty-cli -- rusty doctor
 # Cross-crate QA suite only (also included in the workspace run):
@@ -337,11 +370,11 @@ consumers of the libraries. `.cargo/config.toml` sets
 cargo 1.100.1), so newly resolved dependency versions must have been
 published for a week; see [ADR-0001](docs/decisions/ADR-0001-supply-chain-cooldown.md) for the urgent-fix override.
 
-There is deliberately no `rust-toolchain.toml`: pinning the exact
-MSRV makes rustup install a second copy of the same compiler
-alongside `stable`, and pinning `stable` would drift away from the
-verified MSRV. The MSRV in `Cargo.toml` plus the pinned toolchain in
-CI are the reproducible mechanisms.
+The checked-in `rust-toolchain.toml` pins Rust 1.100.1, the exact
+toolchain used for workspace verification, and installs the
+`rustfmt`, `clippy`, and `wasm32-wasip2` components required by the
+documented checks. Nightly is used only for the optional Miri and
+cargo-fuzz checks, never to build library crates.
 
 ## Security
 

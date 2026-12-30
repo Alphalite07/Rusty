@@ -40,12 +40,13 @@ pub mod structured;
 pub mod types;
 
 pub use cassette::{Cassette, CassetteEntry, CassetteProvider, RecordingProvider};
-pub use provider::{AiProvider, BoxFuture, caps};
-pub use router::{AttemptRecord, CapabilityRouter, RoutedCompletion};
+pub use provider::{AiProvider, BoxFuture, CompletionStream, caps};
+pub use router::{AttemptRecord, CapabilityRouter, RoutedCompletion, RoutedCompletionStream};
 #[cfg(feature = "sandboxed-tools")]
 pub use sandbox_bridge::SandboxedToolRegistry;
 pub use structured::extract_validated_json;
 pub use types::{
-    CompletionRequest, CompletionResponse, ContentPart, FinishReason, MediaSource, Message, Role,
-    StructuredOutputSpec, ToolCall, ToolDefinition, ToolExecutionOutput, UsageMetrics,
+    CompletionRequest, CompletionResponse, CompletionStreamChunk, ContentPart, FinishReason,
+    MediaSource, Message, Role, StructuredOutputSpec, ToolCall, ToolDefinition,
+    ToolExecutionOutput, UsageMetrics,
 };

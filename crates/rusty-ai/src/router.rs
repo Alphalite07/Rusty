@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use rusty_core::{
     CapabilityId, CapabilityNegotiator, ErrorKind, Requirement, Result, Retryability, RustyError,
+    ShutdownToken,
 };
 
-use crate::provider::{AiProvider, caps};
-use crate::types::{CompletionRequest, CompletionResponse, ContentPart};
+use crate::provider::{AiProvider, BoxFuture, CompletionStream, caps};
+use crate::types::{CompletionRequest, CompletionResponse, CompletionStreamChunk, ContentPart};
 
 /// Maximum length, in bytes, of a provider error summary recorded in
 /// an [`AttemptRecord`]. Summaries are truncated so a verbose or
@@ -47,6 +48,38 @@ pub struct RoutedCompletion {
     /// Chronological record of all provider attempts, including
     /// failed primaries.
     pub attempts: Vec<AttemptRecord>,
+}
+
+/// A selected provider stream with routing metadata.
+pub struct RoutedCompletionStream {
+    stream: Box<dyn CompletionStream>,
+    /// Winning provider identifier.
+    pub selected_provider: String,
+    /// Explicit degradation warnings for the winning candidate.
+    pub degradation_notes: Vec<String>,
+    /// Attempts made while opening the stream.
+    pub attempts: Vec<AttemptRecord>,
+}
+
+impl fmt::Debug for RoutedCompletionStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RoutedCompletionStream")
+            .field("selected_provider", &self.selected_provider)
+            .field("degradation_notes", &self.degradation_notes)
+            .field("attempts", &self.attempts)
+            .finish_non_exhaustive()
+    }
+}
+
+impl RoutedCompletionStream {
+    /// Reads the next provider update.
+    ///
+    /// # Errors
+    /// Returns transport, decoding, or cancellation errors from the
+    /// selected provider after opening the stream.
+    pub fn next_update(&mut self) -> BoxFuture<'_, Result<Option<CompletionStreamChunk>>> {
+        self.stream.next()
+    }
 }
 
 /// Capability-aware router orchestrating heterogeneous local and
@@ -283,6 +316,90 @@ impl CapabilityRouter {
             format!("all qualifying AI providers failed: {summary}"),
         ))
     }
+
+    /// Negotiates a provider that advertises streaming and opens its
+    /// stream. Fallback applies only while opening; after the first
+    /// stream is returned, its errors are surfaced directly because
+    /// restarting could duplicate already-delivered output.
+    ///
+    /// # Errors
+    /// Returns [`ErrorKind::InvalidInput`] for malformed requests,
+    /// [`ErrorKind::CapabilityUnavailable`] when no provider supports
+    /// streaming, or a provider error if no candidate can open a
+    /// stream.
+    pub async fn stream(
+        &self,
+        request: &CompletionRequest,
+        shutdown: ShutdownToken,
+    ) -> Result<RoutedCompletionStream> {
+        if !request.tools.is_empty() {
+            return Err(RustyError::new(
+                ErrorKind::CapabilityUnavailable,
+                "router streaming currently supports text deltas, not tool-call deltas",
+            ));
+        }
+        let mut requirements = Self::derive_requirements(request)?;
+        requirements.push(Requirement::Required {
+            id: CapabilityId::parse(caps::STREAMING)?,
+            allow_degraded: false,
+        });
+        let candidates: Vec<(String, rusty_core::CapabilitySet, Arc<dyn AiProvider>)> = self
+            .providers
+            .iter()
+            .map(|provider| {
+                (
+                    provider.id().to_string(),
+                    provider.capabilities(),
+                    Arc::clone(provider),
+                )
+            })
+            .collect();
+        let plan = CapabilityNegotiator::plan(candidates, &requirements)?;
+        let mut attempts = Vec::with_capacity(plan.ranked_candidates.len());
+        for candidate in plan.ranked_candidates {
+            let provider_id = candidate.provider_name;
+            match candidate.provider.stream(request, shutdown.clone()).await {
+                Ok(stream) => {
+                    attempts.push(AttemptRecord {
+                        provider_id: provider_id.clone(),
+                        succeeded: true,
+                        error_kind: None,
+                        error_summary: None,
+                    });
+                    return Ok(RoutedCompletionStream {
+                        stream,
+                        selected_provider: provider_id,
+                        degradation_notes: candidate.degradation_notes,
+                        attempts,
+                    });
+                }
+                Err(error) => {
+                    attempts.push(failed_attempt(&provider_id, &error));
+                    if error.retryability() == Retryability::NonRetryable {
+                        return Err(error);
+                    }
+                }
+            }
+        }
+        let summary = attempts
+            .iter()
+            .map(|attempt| {
+                format!(
+                    "{}: {}",
+                    attempt.provider_id,
+                    attempt
+                        .error_summary
+                        .as_deref()
+                        .unwrap_or("unknown failure")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" | ");
+        Err(RustyError::new(
+            ErrorKind::UpstreamFailure,
+            format!("all qualifying streaming AI providers failed: {summary}"),
+        ))
+    }
 }
 
 fn failed_attempt(provider_id: &str, err: &RustyError) -> AttemptRecord {
@@ -308,6 +425,7 @@ fn truncate_summary(summary: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cassette::{Cassette, CassetteEntry, CassetteProvider, fingerprint_request};
     use crate::types::{FinishReason, MediaSource, Message, Role};
     use core::future::Future;
     use core::pin::Pin;
@@ -499,6 +617,35 @@ mod tests {
     }
 
     #[test]
+    fn routes_streaming_to_a_provider_that_advertises_it() -> Result<()> {
+        let request = CompletionRequest::new(vec![Message::text(Role::User, "hello")]);
+        let mut cassette = Cassette::new();
+        cassette.insert(CassetteEntry {
+            request_hash: fingerprint_request(&request)?,
+            provider_id: "recorded".to_string(),
+            model_id: "model-v1".to_string(),
+            content: "streamed answer".to_string(),
+            tool_calls: Vec::new(),
+            usage: None,
+            finish_reason: FinishReason::Stop,
+        });
+        let mut router = CapabilityRouter::new();
+        router.register(Arc::new(CassetteProvider::new("replay", cassette)?))?;
+
+        let controller = rusty_core::ShutdownController::new();
+        let mut stream = block_on(router.stream(&request, controller.token()))?;
+        assert_eq!(stream.selected_provider, "replay");
+        let update = block_on(stream.next_update())?
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected text update"))?;
+        let text = update
+            .delta
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected streamed text"))?
+            .validate_with(Ok::<String, String>)?;
+        assert_eq!(text.get(), "streamed answer");
+        Ok(())
+    }
+
+    #[test]
     fn rejects_vision_request_when_no_provider_supports_vision() -> Result<()> {
         let mut router = CapabilityRouter::new();
         router.register(Arc::new(StubProvider::new(
@@ -513,6 +660,7 @@ mod tests {
                 source: MediaSource::Url("https://example.invalid/img.png".to_string()),
             }],
             tool_call_id: None,
+            tool_calls: Vec::new(),
         }]);
 
         let res = block_on(router.complete(&req));

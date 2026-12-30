@@ -623,6 +623,7 @@ mod tests {
                 source: MediaSource::Base64("aGVsbG8=".to_string()),
             }],
             tool_call_id: None,
+            tool_calls: Vec::new(),
         }]);
         let err = build_request(&request).err().map(|err| err.kind());
         assert_eq!(err, Some(ErrorKind::CapabilityUnavailable));

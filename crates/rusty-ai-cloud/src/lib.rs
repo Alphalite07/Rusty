@@ -113,6 +113,7 @@ mod tests {
                 source: MediaSource::Base64("aGVsbG8=".to_string()),
             }],
             tool_call_id: None,
+            tool_calls: Vec::new(),
         }]);
         let outcome = block_on_ready(provider.complete(&audio));
         assert!(matches!(

@@ -7,6 +7,31 @@ workspace state, not crates.io releases.
 
 ## [Unreleased]
 
+- Added validated multi-turn assistant tool-call history, provider-neutral
+  streaming updates, bounded SSE handling for both cloud adapters, and
+  cancellation-aware cassette replay.
+- Added an opt-in Anthropic native JSON-schema output mode while retaining
+  explicit rejection of strict grammar-required requests.
+- Added a loopback HTTP -> Wasmtime wordcount -> follow-up completion
+  integration test; removed the unused root `structure.txt` map.
+- Before any crates.io publication, complete the `getrusty-*`
+  rename and resolve namespace clearance against the existing
+  `markurtz/rustarium` repository and historical `rustarium` crate.
+  The checked names are not a reservation, and no `cargo publish`
+  command should run until that clearance is confirmed.
+- Keep the workspace at `0.1.0-alpha.1`: Miri passed locally on
+  Windows for `rusty-core` (31 unit tests + 1 doctest) and
+  `rusty-perf` (12 unit tests), but all four cargo-fuzz targets
+  exited with `STATUS_DLL_NOT_FOUND` (`0xc0000135`) after building.
+  The Criterion report is a Windows smoke run on a dirty worktree,
+  not a quiet-hardware baseline; Gungraun was not run because this
+  host is not Linux and Valgrind is unavailable. macOS/Linux CI has
+  not run; the CI feature matrix does not exercise every feature
+  combination on every OS. Loopback provider tests and the
+  multi-turn Wasmtime E2E pass, but live-provider calls remain
+  unverified. Re-run the blocked checks and close these gaps before
+  calling this a release candidate.
+
 ## [0.1.0-alpha.1] - 2026-12-20
 
 Initial public alpha pre-release on GitHub
@@ -74,5 +99,5 @@ not yet published to crates.io (`publish = false` pending the decided
 - Broken rustdoc intra-doc links under default / `--no-default-features`
   builds in `rusty-sandbox` (`WasiGrant::MinimalNullContext`) and
   `rusty-core` (`lifecycle`).
-- Outdated `structure.txt` replaced with the current Rusty workspace
-  map.
+- Removed the obsolete root `structure.txt`; the workspace map is
+  maintained in `README.md`.

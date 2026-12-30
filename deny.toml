@@ -9,7 +9,7 @@ version = 2
 db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "deny"
-# KNOWN, ACCEPTED-FOR-NOW: eight zip-extraction advisories in
+# KNOWN, ACCEPTED-FOR-NOW: advisories in
 # zip 7.4.0, pulled in transitively by candle-core 0.10.2 ->
 # mistralrs 0.8.1 (the opt-in `mistralrs` feature of
 # rusty-ai-local; off by default). candle-core pins zip ^7.2 and
@@ -21,6 +21,16 @@ yanked = "deny"
 # pinning matters. These ignores MUST be removed and re-audited
 # on the next mistralrs/candle upgrade; do not add new ignores
 # without the same written justification.
+#
+# Also accepted temporarily: RUSTSEC-2026-0736 in html2text 0.16.7,
+# pulled by mistralrs-core 0.8.1. Its `^0.16.6` requirement excludes
+# the fixed 0.17.5 line and crates.io currently has no newer mistralrs
+# release. The impact is terminal escape injection when that optional
+# adapter renders untrusted HTML using link footnotes. Rusty does not
+# call html2text directly, and this dependency is absent unless the
+# opt-in in-process `mistralrs` feature is enabled. This is a disclosed
+# residual risk, not a resolution; remove the ignore as soon as the
+# upstream dependency can be updated or the feature is removed.
 ignore = [
     { id = "RUSTSEC-2026-0367", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
     { id = "RUSTSEC-2026-0368", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
@@ -30,6 +40,7 @@ ignore = [
     { id = "RUSTSEC-2026-0546", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
     { id = "RUSTSEC-2026-0547", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
     { id = "RUSTSEC-2026-0548", reason = "zip via candle-core/mistralrs optional feature; no update path (candle pins zip ^7.2, fix in 8.x); revisit on mistralrs upgrade" },
+    { id = "RUSTSEC-2026-0736", reason = "html2text 0.16.7 via optional mistralrs-core 0.8.1; upstream requires ^0.16.6 and no patched mistralrs release exists; terminal escape injection risk if untrusted HTML link footnotes are rendered; remove when upstream fixes or feature is removed" },
 ]
 
 [licenses]

@@ -8,23 +8,21 @@
 //! [`OpenAiCompatConfig::local_loopback`] for a local server
 //! (plaintext allowed only to exact loopback, key optional).
 //!
-//! Known limitation, inherited from `rusty-ai`'s message model: an
-//! assistant message cannot carry the tool calls it originally
-//! emitted, so multi-turn tool history is replayed as assistant
-//! text plus `role: "tool"` results. Strict servers that require
-//! the assistant `tool_calls` echo may reject such histories; the
-//! failure surfaces as a classified non-retryable error, never a
-//! silent drop.
+//! Assistant messages preserve prior tool calls so multi-turn
+//! histories are encoded with the provider-required `tool_calls`
+//! echo and correlated `role: "tool"` results.
 
 use std::time::Duration;
 
 use rusty_ai::types::MAX_ID_BYTES;
 use rusty_ai::{
-    AiProvider, BoxFuture, CompletionRequest, CompletionResponse, ContentPart, FinishReason,
-    MediaSource, Message, Role, ToolCall, UsageMetrics,
+    AiProvider, BoxFuture, CompletionRequest, CompletionResponse, CompletionStream,
+    CompletionStreamChunk, ContentPart, FinishReason, MediaSource, Message, Role, ToolCall,
+    UsageMetrics,
 };
 use rusty_core::{
-    CapabilitySet, ErrorKind, Result, Retryability, RustyError, SecretString, untrusted_ai_output,
+    CapabilitySet, ErrorKind, Result, Retryability, RustyError, SecretString, ShutdownToken,
+    untrusted_ai_output,
 };
 use serde_json::{Value, json};
 
@@ -204,6 +202,44 @@ impl OpenAiCompatProvider {
         }
         decode_response(&self.config, &value)
     }
+
+    async fn stream_inner(
+        &self,
+        request: &CompletionRequest,
+        shutdown: ShutdownToken,
+    ) -> Result<Box<dyn CompletionStream>> {
+        request.validate()?;
+        if !request.tools.is_empty() {
+            return Err(capability_error(
+                "streaming tool-call deltas are not supported by this provider",
+            ));
+        }
+        if shutdown.is_cancelled() {
+            return Err(RustyError::new(
+                ErrorKind::Cancelled,
+                "provider streaming was cancelled before the request",
+            ));
+        }
+        let mut body = encode_request(&self.config, request)?;
+        if let Some(object) = body.as_object_mut() {
+            object.insert("stream".to_string(), Value::Bool(true));
+            object.insert("stream_options".to_string(), json!({"include_usage": true}));
+        }
+        let url = format!("{}/chat/completions", self.endpoint.base_url());
+        let mut builder = self.client.post(&url).json(&body);
+        if let Some(key) = &self.config.api_key {
+            builder = builder.bearer_auth(key.expose_secret());
+        }
+        let response = http_guard::send_sse(builder, self.config.api_key.as_ref()).await?;
+        Ok(Box::new(OpenAiSseStream {
+            reader: http_guard::SseReader::new(response, shutdown),
+            provider_id: self.config.provider_id.clone(),
+            model_id: self.config.model.clone(),
+            api_key: self.config.api_key.clone(),
+            saw_finish_reason: false,
+            finished: false,
+        }))
+    }
 }
 
 impl AiProvider for OpenAiCompatProvider {
@@ -226,6 +262,108 @@ impl AiProvider for OpenAiCompatProvider {
     ) -> BoxFuture<'a, Result<CompletionResponse>> {
         Box::pin(self.complete_inner(request))
     }
+
+    fn stream<'a>(
+        &'a self,
+        request: &'a CompletionRequest,
+        shutdown: ShutdownToken,
+    ) -> BoxFuture<'a, Result<Box<dyn CompletionStream>>> {
+        Box::pin(async move { self.stream_inner(request, shutdown).await })
+    }
+}
+
+struct OpenAiSseStream {
+    reader: http_guard::SseReader,
+    provider_id: String,
+    model_id: String,
+    api_key: Option<SecretString>,
+    saw_finish_reason: bool,
+    finished: bool,
+}
+
+impl CompletionStream for OpenAiSseStream {
+    fn next(&mut self) -> BoxFuture<'_, Result<Option<CompletionStreamChunk>>> {
+        Box::pin(async move {
+            if self.finished {
+                return Ok(None);
+            }
+            loop {
+                let Some(event) = self.reader.next_event().await? else {
+                    return Err(upstream("provider SSE stream ended before [DONE]"));
+                };
+                if event.data.trim() == "[DONE]" {
+                    if !self.saw_finish_reason {
+                        return Err(upstream(
+                            "provider SSE stream ended without a finish reason",
+                        ));
+                    }
+                    self.finished = true;
+                    return Ok(None);
+                }
+                let value: Value = serde_json::from_str(&event.data)
+                    .map_err(|_| upstream("provider SSE event is not valid JSON"))?;
+                if let Some(error) = http_guard::embedded_error(&value, self.api_key.as_ref()) {
+                    return Err(error);
+                }
+
+                let choice = value
+                    .get("choices")
+                    .and_then(Value::as_array)
+                    .and_then(|choices| choices.first());
+                if choice
+                    .and_then(|choice| choice.get("delta"))
+                    .and_then(|delta| delta.get("tool_calls"))
+                    .is_some_and(|calls| !calls.is_null())
+                {
+                    return Err(upstream(
+                        "provider emitted tool-call deltas, which are not supported by this stream API",
+                    ));
+                }
+                let content = choice
+                    .and_then(|choice| choice.get("delta"))
+                    .and_then(|delta| delta.get("content"))
+                    .and_then(Value::as_str)
+                    .filter(|text| !text.is_empty())
+                    .map(|text| {
+                        untrusted_ai_output(
+                            format!("{}/{}", self.provider_id, self.model_id),
+                            text.to_string(),
+                        )
+                    });
+                let finish_reason = choice
+                    .and_then(|choice| choice.get("finish_reason"))
+                    .and_then(Value::as_str)
+                    .map(decode_finish_reason);
+                if finish_reason == Some(FinishReason::ToolCalls) {
+                    return Err(upstream(
+                        "provider finished with tool calls, but no tool-call deltas were accepted",
+                    ));
+                }
+                if finish_reason.is_some() {
+                    self.saw_finish_reason = true;
+                }
+                let usage = decode_usage(value.get("usage"));
+                if content.is_none() && finish_reason.is_none() && usage.is_none() {
+                    continue;
+                }
+                return Ok(Some(CompletionStreamChunk {
+                    delta: content,
+                    usage,
+                    finish_reason,
+                }));
+            }
+        })
+    }
+}
+
+fn decode_finish_reason(reason: &str) -> FinishReason {
+    match reason {
+        "stop" => FinishReason::Stop,
+        "length" => FinishReason::Length,
+        "tool_calls" | "function_call" => FinishReason::ToolCalls,
+        "content_filter" => FinishReason::ContentFiltered,
+        _ => FinishReason::Other,
+    }
 }
 
 fn capability_error(message: &str) -> RustyError {
@@ -240,6 +378,7 @@ fn invalid(message: String) -> RustyError {
 /// body. Features the config does not support are errors, never
 /// silently dropped.
 fn encode_request(config: &OpenAiCompatConfig, request: &CompletionRequest) -> Result<Value> {
+    request.validate()?;
     if !request.tools.is_empty() && !config.supports_tools {
         return Err(capability_error(
             "tool calling is disabled in this provider's config",
@@ -340,14 +479,38 @@ fn encode_message(config: &OpenAiCompatConfig, message: &Message) -> Result<Valu
                 Role::User => "user",
                 _ => "assistant",
             };
-            if let [ContentPart::Text { text }] = message.parts.as_slice() {
-                return Ok(json!({ "role": role, "content": text }));
+            let content = match message.parts.as_slice() {
+                [] => Value::Null,
+                [ContentPart::Text { text }] => Value::String(text.clone()),
+                parts => {
+                    let mut encoded = Vec::with_capacity(parts.len());
+                    for part in parts {
+                        encoded.push(encode_part(config, part)?);
+                    }
+                    Value::Array(encoded)
+                }
+            };
+            let mut encoded = json!({ "role": role, "content": content });
+            if !message.tool_calls.is_empty() {
+                let calls: Vec<Value> = message
+                    .tool_calls
+                    .iter()
+                    .map(|call| {
+                        json!({
+                            "id": call.call_id,
+                            "type": "function",
+                            "function": {
+                                "name": call.name,
+                                "arguments": call.arguments_json,
+                            }
+                        })
+                    })
+                    .collect();
+                if let Some(object) = encoded.as_object_mut() {
+                    object.insert("tool_calls".to_string(), Value::Array(calls));
+                }
             }
-            let mut parts = Vec::with_capacity(message.parts.len());
-            for part in &message.parts {
-                parts.push(encode_part(config, part)?);
-            }
-            Ok(json!({ "role": role, "content": parts }))
+            Ok(encoded)
         }
         _ => Err(capability_error("unsupported message role")),
     }
@@ -686,6 +849,7 @@ mod tests {
                 source: MediaSource::Base64("aGVsbG8=".to_string()),
             }],
             tool_call_id: None,
+            tool_calls: Vec::new(),
         }]);
         assert_eq!(
             encode_request(&cloud_config(), &audio)
@@ -702,6 +866,7 @@ mod tests {
                 source: MediaSource::Base64("aGVsbG8=".to_string()),
             }],
             tool_call_id: None,
+            tool_calls: Vec::new(),
         }]);
         assert!(encode_request(&config, &image).is_err(), "vision disabled");
     }
@@ -721,13 +886,20 @@ mod tests {
                     },
                 ],
                 tool_call_id: None,
+                tool_calls: Vec::new(),
             },
+            Message::assistant_tool_calls(vec![ToolCall {
+                call_id: "call_1".to_string(),
+                name: "calculator".to_string(),
+                arguments_json: "{}".to_string(),
+            }]),
             Message {
                 role: Role::Tool,
                 parts: vec![ContentPart::Text {
                     text: "42".to_string(),
                 }],
                 tool_call_id: Some("call_1".to_string()),
+                tool_calls: Vec::new(),
             },
         ]);
         let body = encode_request(&cloud_config(), &request)?;
@@ -735,12 +907,43 @@ mod tests {
             body["messages"][0]["content"][1]["image_url"]["url"],
             "data:image/png;base64,aGVsbG8="
         );
-        assert_eq!(body["messages"][1]["role"], "tool");
-        assert_eq!(body["messages"][1]["tool_call_id"], "call_1");
-        assert_eq!(body["messages"][1]["content"], "42");
+        assert_eq!(body["messages"][1]["role"], "assistant");
+        assert_eq!(body["messages"][2]["role"], "tool");
+        assert_eq!(body["messages"][2]["tool_call_id"], "call_1");
+        assert_eq!(body["messages"][2]["content"], "42");
 
         let orphan_tool = CompletionRequest::new(vec![Message::text(Role::Tool, "42")]);
         assert!(encode_request(&cloud_config(), &orphan_tool).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn encodes_assistant_tool_calls_and_matching_results() -> Result<()> {
+        let request = CompletionRequest::new(vec![
+            Message::text(Role::User, "count words"),
+            Message::assistant_tool_calls(vec![ToolCall {
+                call_id: "call_1".to_string(),
+                name: "wordcount".to_string(),
+                arguments_json: r#"{"text":"hello world"}"#.to_string(),
+            }]),
+            Message {
+                role: Role::Tool,
+                parts: vec![ContentPart::Text {
+                    text: r#"{"words":2}"#.to_string(),
+                }],
+                tool_call_id: Some("call_1".to_string()),
+                tool_calls: Vec::new(),
+            },
+        ]);
+        let body = encode_request(&cloud_config(), &request)?;
+        assert_eq!(body["messages"][1]["role"], "assistant");
+        assert!(body["messages"][1]["content"].is_null());
+        assert_eq!(body["messages"][1]["tool_calls"][0]["id"], "call_1");
+        assert_eq!(
+            body["messages"][1]["tool_calls"][0]["function"]["arguments"],
+            r#"{"text":"hello world"}"#
+        );
+        assert_eq!(body["messages"][2]["tool_call_id"], "call_1");
         Ok(())
     }
 

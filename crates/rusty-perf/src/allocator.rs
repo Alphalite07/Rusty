@@ -102,11 +102,12 @@ impl BudgetState {
 /// budget. Zero-size allocations never consume budget.
 ///
 /// Allocation failure is reported as [`AllocError`] — collections
-/// using fallible reservation (`try_reserve`, `Box::try_new_in`)
+/// using fallible reservation (`try_reserve`, `try_reserve_exact`)
 /// observe a clean error; infallible allocation paths (`push`
 /// beyond capacity) will abort via the standard allocation-failure
 /// handler, exactly as with any allocator that returns `Err`.
-/// Size your budget, and prefer fallible APIs, accordingly.
+/// Size your budget, and prefer fallible APIs (`Vec::try_reserve`,
+/// `Vec::try_reserve_exact`), accordingly.
 ///
 /// The inner allocator `A` must itself satisfy the [`Allocator`]
 /// contract, including its clone invariant if `A: Clone` (blocks

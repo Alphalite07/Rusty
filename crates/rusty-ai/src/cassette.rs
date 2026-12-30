@@ -17,13 +17,16 @@ use std::sync::{Arc, Mutex};
 
 use rusty_core::{
     CapabilityDescriptor, CapabilityId, CapabilitySet, ErrorKind, Result, RustyError,
-    taint::untrusted_ai_output,
+    ShutdownToken, taint::untrusted_ai_output,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::provider::{AiProvider, BoxFuture, caps};
-use crate::types::{CompletionRequest, CompletionResponse, FinishReason, ToolCall, UsageMetrics};
+use crate::provider::{AiProvider, BoxFuture, CompletionStream, caps};
+use crate::types::{
+    CompletionRequest, CompletionResponse, CompletionStreamChunk, FinishReason, ToolCall,
+    UsageMetrics,
+};
 
 /// Current cassette schema version.
 pub const CASSETTE_SCHEMA_VERSION: u32 = 1;
@@ -239,7 +242,11 @@ impl CassetteProvider {
     pub fn new(id: impl Into<String>, cassette: Cassette) -> Result<Self> {
         cassette.validate()?;
         let mut capabilities = CapabilitySet::new();
-        for cap in [caps::TEXT_COMPLETION, caps::EXECUTION_LOCAL] {
+        for cap in [
+            caps::TEXT_COMPLETION,
+            caps::STREAMING,
+            caps::EXECUTION_LOCAL,
+        ] {
             capabilities.insert(CapabilityDescriptor::available(CapabilityId::parse(cap)?));
         }
         Ok(Self {
@@ -300,6 +307,72 @@ impl AiProvider for CassetteProvider {
                 usage: entry.usage,
                 finish_reason: entry.finish_reason,
             })
+        })
+    }
+
+    fn stream<'a>(
+        &'a self,
+        request: &'a CompletionRequest,
+        shutdown: ShutdownToken,
+    ) -> BoxFuture<'a, Result<Box<dyn CompletionStream>>> {
+        Box::pin(async move {
+            request.validate()?;
+            if shutdown.is_cancelled() {
+                return Err(RustyError::new(
+                    ErrorKind::Cancelled,
+                    "cassette streaming was cancelled before replay",
+                ));
+            }
+            let hash = fingerprint_request(request)?;
+            let entry = self.cassette.entries.get(&hash).ok_or_else(|| {
+                RustyError::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "cassette '{}' has no recorded response for request hash '{hash}'",
+                        self.id
+                    ),
+                )
+            })?;
+            let origin = format!("cassette:{}:{}", self.id, entry.model_id);
+            let delta = (!entry.content.is_empty())
+                .then(|| untrusted_ai_output(&origin, entry.content.clone()));
+            let completion = CompletionStreamChunk {
+                delta: None,
+                usage: entry.usage,
+                finish_reason: Some(entry.finish_reason),
+            };
+            Ok(Box::new(CassetteReplayStream {
+                delta,
+                completion: Some(completion),
+                shutdown,
+            }) as Box<dyn CompletionStream>)
+        })
+    }
+}
+
+struct CassetteReplayStream {
+    delta: Option<rusty_core::Untrusted<String>>,
+    completion: Option<CompletionStreamChunk>,
+    shutdown: ShutdownToken,
+}
+
+impl CompletionStream for CassetteReplayStream {
+    fn next(&mut self) -> BoxFuture<'_, Result<Option<CompletionStreamChunk>>> {
+        Box::pin(async move {
+            if self.shutdown.is_cancelled() {
+                return Err(RustyError::new(
+                    ErrorKind::Cancelled,
+                    "cassette streaming was cancelled during replay",
+                ));
+            }
+            if let Some(delta) = self.delta.take() {
+                return Ok(Some(CompletionStreamChunk {
+                    delta: Some(delta),
+                    usage: None,
+                    finish_reason: None,
+                }));
+            }
+            Ok(self.completion.take())
         })
     }
 }
@@ -460,6 +533,57 @@ mod tests {
             assert_eq!(err.kind(), ErrorKind::InvalidInput);
             assert!(err.message().contains("empty-replay"));
         }
+        Ok(())
+    }
+
+    #[test]
+    fn cassette_stream_replays_tainted_delta_and_finish_metadata() -> Result<()> {
+        let (req, cassette) = recorded_cassette()?;
+        let provider = CassetteProvider::new("stream-replay", cassette)?;
+        let controller = rusty_core::ShutdownController::new();
+        let mut stream = poll_once(provider.stream(&req, controller.token()))
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected ready stream"))??;
+
+        let delta = poll_once(stream.next())
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected ready delta"))??
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected recorded delta"))?;
+        let text = delta
+            .delta
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected tainted text"))?
+            .validate_with(Ok::<String, String>)?;
+        assert_eq!(text.get(), "4");
+        assert_eq!(delta.usage, None);
+
+        let finish = poll_once(stream.next())
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected ready metadata"))??
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected finish metadata"))?;
+        assert_eq!(finish.finish_reason, Some(FinishReason::Stop));
+        assert_eq!(
+            finish.usage,
+            Some(UsageMetrics {
+                input_tokens: 4,
+                output_tokens: 1
+            })
+        );
+        assert!(poll_once(stream.next()).is_some_and(|item| matches!(item, Ok(None))));
+        Ok(())
+    }
+
+    #[test]
+    fn cassette_stream_observes_shutdown_cancellation() -> Result<()> {
+        let (req, cassette) = recorded_cassette()?;
+        let provider = CassetteProvider::new("cancelled-replay", cassette)?;
+        let controller = rusty_core::ShutdownController::new();
+        let mut stream = poll_once(provider.stream(&req, controller.token()))
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected ready stream"))??;
+        controller.trigger();
+
+        let result = poll_once(stream.next())
+            .ok_or_else(|| RustyError::new(ErrorKind::Internal, "expected ready cancellation"))?;
+        assert_eq!(
+            result.err().map(|error| error.kind()),
+            Some(ErrorKind::Cancelled)
+        );
         Ok(())
     }
 

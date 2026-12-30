@@ -9,9 +9,9 @@ land on the main branch.
 ## Reporting a vulnerability
 
 Do **not** open a public GitHub issue for a suspected security
-vulnerability. Report it privately through GitHub Security
-Advisories ("Report a vulnerability" under the repository's
-Security tab) so it can be assessed and fixed before disclosure.
+vulnerability. Report it privately through
+[GitHub Security Advisories](https://github.com/Alphalite07/Rusty/security/advisories/new)
+so it can be assessed and fixed before disclosure.
 Include reproduction steps, the affected crate and version, and the
 target triple you tested on.
 

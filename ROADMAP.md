@@ -46,6 +46,16 @@ now; renaming to `getrusty-*` is release-prep work before any
   and a weekly Miri/E2E/fuzz-smoke hardening workflow. Still
   alpha: this is infrastructure plus smoke-level execution, not
   a stability declaration.
+- **AI conversation hardening**: assistant tool-call history is
+  validated and encoded in both cloud provider formats;
+  runtime-agnostic streaming uses bounded SSE parsing, tainted text
+  deltas, usage/finish metadata, cancellation, and cassette replay.
+  Loopback HTTP tests exercise a complete tool-call -> Wasmtime
+  wordcount -> follow-up -> validated-answer cycle.
+- **Anthropic structured output**: opt-in native JSON-schema output
+  is available for configured models. Strict grammar-required
+  requests remain rejected because that separate capability is not
+  advertised.
 
 ## Next
 
@@ -56,10 +66,10 @@ now; renaming to `getrusty-*` is release-prep work before any
   crashes); Arrow/cassette fuzz targets; Loom/Shuttle for
   shutdown/allocator concurrency; coverage gates.
 - Committed benchmark baselines on named hardware per
-  [docs/benchmarks/METHODOLOGY.md](docs/benchmarks/METHODOLOGY.md)
-  (harnesses exist; no numbers are claimed yet).
-- Streaming completions; assistant tool-call history in the
-  message type; live-provider integration tests.
+  [docs/benchmarks/METHODOLOGY.md](docs/benchmarks/METHODOLOGY.md).
+  A Windows smoke report is recorded, but is not a baseline because
+  it ran on a dirty worktree and shared hardware.
+- Live-provider integration tests against real cloud endpoints.
 - Real-model end-to-end test for the mistral.rs adapter;
   remove the accepted `zip` advisory ignores when
   candle/mistral.rs allow it.

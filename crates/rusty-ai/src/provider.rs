@@ -4,9 +4,9 @@
 use core::future::Future;
 use core::pin::Pin;
 
-use rusty_core::{CapabilitySet, Result};
+use rusty_core::{CapabilitySet, ErrorKind, Result, RustyError, ShutdownToken};
 
-use crate::types::{CompletionRequest, CompletionResponse};
+use crate::types::{CompletionRequest, CompletionResponse, CompletionStreamChunk};
 
 /// Canonical namespaced capability IDs shared across all Rusty AI
 /// backends.
@@ -17,8 +17,7 @@ use crate::types::{CompletionRequest, CompletionResponse};
 pub mod caps {
     /// Core text generation support.
     pub const TEXT_COMPLETION: &str = "ai.text.completion";
-    /// Token-by-token streaming support. Advertised for negotiation;
-    /// streaming execution itself is not part of the alpha API.
+    /// Runtime-agnostic streaming completion updates.
     pub const STREAMING: &str = "ai.inference.streaming";
     /// Native grammar/token-mask constrained decoding.
     pub const GRAMMAR_CONSTRAINED: &str = "ai.output.grammar_constrained";
@@ -44,6 +43,18 @@ pub mod caps {
 /// allocation per call is deliberate: provider calls are network- or
 /// model-bound, never hot-loop work.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// Executor-independent stream of completion updates.
+///
+/// Implementations must honor the supplied shutdown token between
+/// reads and return generated text only inside [`rusty_core::Untrusted`].
+pub trait CompletionStream: Send {
+    /// Resolves to the next update, or `None` after a clean finish.
+    ///
+    /// # Errors
+    /// Returns provider, transport, decoding, or cancellation errors.
+    fn next(&mut self) -> BoxFuture<'_, Result<Option<CompletionStreamChunk>>>;
+}
 
 /// Unified contract implemented by local engines, cloud HTTP
 /// adapters, and offline cassette replay providers.
@@ -80,4 +91,26 @@ pub trait AiProvider: Send + Sync {
         &'a self,
         request: &'a CompletionRequest,
     ) -> BoxFuture<'a, Result<CompletionResponse>>;
+
+    /// Starts a streaming completion, when supported.
+    ///
+    /// The default implementation reports that streaming is
+    /// unavailable. Implementations must check cancellation before
+    /// starting network or model work and while waiting for updates.
+    ///
+    /// # Errors
+    /// Returns [`ErrorKind::CapabilityUnavailable`] by default, or
+    /// a provider-specific request or cancellation error.
+    fn stream<'a>(
+        &'a self,
+        _request: &'a CompletionRequest,
+        _shutdown: ShutdownToken,
+    ) -> BoxFuture<'a, Result<Box<dyn CompletionStream>>> {
+        Box::pin(async {
+            Err(RustyError::new(
+                ErrorKind::CapabilityUnavailable,
+                "streaming completions are not supported by this provider",
+            ))
+        })
+    }
 }
