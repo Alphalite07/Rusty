@@ -66,6 +66,9 @@ getrusty-ai-local = { workspace = true, optional = true }
 getrusty-interop = { workspace = true, optional = true }
 getrusty-perf = { workspace = true, optional = true }
 
+[dev-dependencies]
+serde = { workspace = true }
+
 [[example]]
 name = "getting_started"
 required-features = ["ai", "runtime"]
