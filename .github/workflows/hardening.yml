@@ -64,7 +64,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
-      - uses: taiki-e/install-action@cargo-fuzz
+      - name: Install cargo-fuzz
+        run: cargo +nightly install cargo-fuzz --locked
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -74,6 +75,6 @@ jobs:
       # fuzzing campaigns with a grown corpus.
       - name: Run time-bounded smoke fuzzing
         run: |
-          for target in fuzz_interop_frame fuzz_rkyv_ipc fuzz_ai_structured_json fuzz_sandbox_core_wasm; do
+          for target in fuzz_interop_frame fuzz_rkyv_ipc fuzz_ai_structured_json fuzz_sandbox_core_wasm fuzz_sse_stream; do
             cargo +nightly fuzz run "$target" -- -max_total_time=60
           done
