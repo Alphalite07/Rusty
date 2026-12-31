@@ -2428,7 +2428,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "getrusty-ai",
  "getrusty-ai-cloud",
@@ -2438,12 +2438,11 @@ dependencies = [
  "getrusty-perf",
  "getrusty-runtime",
  "getrusty-sandbox",
- "serde",
 ]
 
 [[package]]
 name = "getrusty-ai"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "getrusty-core",
  "getrusty-sandbox",
@@ -2456,7 +2455,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty-ai-cloud"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "getrusty-ai",
  "getrusty-core",
@@ -2468,7 +2467,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty-ai-local"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "getrusty-ai",
  "getrusty-core",
@@ -2482,7 +2481,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty-cli"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "clap",
  "getrusty-ai",
@@ -2494,7 +2493,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty-core"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2505,7 +2504,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty-interop"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -2516,11 +2515,11 @@ dependencies = [
 
 [[package]]
 name = "getrusty-perf"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 
 [[package]]
 name = "getrusty-runtime"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "getrusty-core",
  "smol",
@@ -2529,7 +2528,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty-sandbox"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "getrusty-core",
  "tracing",
@@ -2540,7 +2539,7 @@ dependencies = [
 
 [[package]]
 name = "getrusty-workspace-suite"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "criterion",
  "getrusty-ai",
@@ -6760,9 +6759,9 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
-version = "0.25.21+spec-1.1.0"
+version = "0.25.22+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
+checksum = "6b9e2f174230a9e221833335599d494f42b5888d57ba05bad4ea1eea52708a79"
 dependencies = [
  "indexmap 2.15.0",
  "toml_datetime 1.1.3+spec-1.1.0",
@@ -6919,9 +6918,9 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "trybuild"
-version = "1.0.127"
+version = "1.0.128"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4cffd62fb9c4de6cf29d1245b175a02a0e758731e63dec0eaaf25c5ad78fe259"
+checksum = "0bd7cc68bc02c186badf1590aeb00882eb8349d397f952517ffb4d2273d38db1"
 dependencies = [
  "glob",
  "serde",

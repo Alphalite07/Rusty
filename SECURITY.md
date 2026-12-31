@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Rusty is alpha software (`0.1.0-alpha.1`). No version is supported
+Rusty is alpha software (`0.1.0`). No version is supported
 for production use yet, and no security backports are made. Fixes
 land on the main branch.
 

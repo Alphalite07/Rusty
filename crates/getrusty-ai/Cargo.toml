@@ -7,6 +7,7 @@ authors.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation.workspace = true
 readme = "../../README.md"
 keywords = ["ai", "llm", "routing", "capability", "sandbox"]
 categories = ["api-bindings", "security", "asynchronous"]
@@ -26,8 +27,8 @@ serde_json = { workspace = true }
 sha2 = { workspace = true }
 tracing = { workspace = true, optional = true }
 
+[dev-dependencies]
+wat = "1.225"
+
 [lints]
 workspace = true
-
-[dev-dependencies]
-wat = { workspace = true }

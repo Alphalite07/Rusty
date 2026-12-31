@@ -7,6 +7,7 @@ authors.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation.workspace = true
 readme = "../../README.md"
 keywords = ["capability", "sandbox", "ai", "runtime", "interop"]
 categories = ["api-bindings", "asynchronous", "security"]
@@ -71,6 +72,3 @@ required-features = ["ai", "runtime"]
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-serde = { workspace = true }

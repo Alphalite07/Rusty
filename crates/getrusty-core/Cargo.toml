@@ -7,6 +7,7 @@ authors.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation.workspace = true
 readme = "../../README.md"
 keywords = ["capability", "negotiation", "secrets", "taint", "no-std"]
 categories = ["no-std", "security", "config", "data-structures"]

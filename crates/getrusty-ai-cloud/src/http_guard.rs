@@ -744,8 +744,11 @@ pub(crate) async fn send_sse(
 /// A parsed server-sent event. Unknown SSE fields are intentionally
 /// ignored, while `data` is kept verbatim for provider-specific JSON
 /// decoding.
-pub(crate) struct SseEvent {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SseEvent {
+    /// Optional SSE `event` field.
     pub event: Option<String>,
+    /// Joined SSE `data` fields.
     pub data: String,
 }
 
@@ -850,7 +853,15 @@ fn take_sse_frame(buffered: &mut Vec<u8>) -> Result<Option<Vec<u8>>> {
     Ok(Some(frame[..index].to_vec()))
 }
 
-fn parse_sse_frame(frame: &[u8]) -> Result<SseEvent> {
+/// Parses one bounded server-sent-event frame.
+///
+/// Input is required to be UTF-8 and is interpreted as untrusted
+/// provider output. Unknown fields are ignored; malformed frames
+/// return a structured upstream-failure error.
+///
+/// # Errors
+/// Returns [`ErrorKind::UpstreamFailure`] when `frame` is not UTF-8.
+pub fn parse_sse_frame(frame: &[u8]) -> Result<SseEvent> {
     let text = std::str::from_utf8(frame)
         .map_err(|_| sse_failure("provider SSE frame is not valid UTF-8"))?;
     let mut event = None;

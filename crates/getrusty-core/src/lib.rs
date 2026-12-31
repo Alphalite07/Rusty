@@ -52,6 +52,9 @@
 
 extern crate alloc;
 
+#[cfg(test)]
+use serde_json as _;
+
 pub mod capability;
 pub mod error;
 #[cfg(feature = "std")]

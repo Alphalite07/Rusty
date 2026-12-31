@@ -9,7 +9,7 @@ host can actually do, deterministic fallback when it can't, and
 type-level guardrails for secrets and untrusted (for example
 AI-generated) payloads.
 
-> **Status: alpha (`0.1.0-alpha.1`).** The public API will change.
+> **Status: alpha (`0.1.0`).** The public API will change.
 > The package family is **`getrusty`** (`getrusty`, `getrusty-core`,
 > `getrusty-sandbox`, `getrusty-ai`, `getrusty-ai-cloud`,
 > `getrusty-ai-local`, `getrusty-cli`, `getrusty-runtime`,

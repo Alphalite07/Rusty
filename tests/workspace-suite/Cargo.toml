@@ -13,8 +13,8 @@ publish = false
 # Empty library target; all verification lives in tests/ and benches/.
 
 [dev-dependencies]
-criterion = { workspace = true }
-proptest = { workspace = true }
+criterion = "0.8"
+proptest = "1.11"
 getrusty-ai = { workspace = true, features = ["sandboxed-tools"] }
 getrusty-ai-cloud = { workspace = true }
 getrusty-core = { workspace = true, features = ["std", "serde"] }
@@ -24,14 +24,12 @@ getrusty-runtime = { workspace = true, features = ["tokio"] }
 getrusty-sandbox = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-trybuild = { workspace = true }
+trybuild = "1.0"
 tokio = { workspace = true }
-wat = { workspace = true }
+wat = "1.225"
 
-# gungraun is Linux/valgrind-only; keep it out of macOS/Windows
-# builds entirely so CI's --all-targets clippy stays portable.
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-gungraun = { workspace = true }
+gungraun = "0.18"
 
 [[bench]]
 name = "criterion_suite"

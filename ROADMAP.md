@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: **alpha `0.1.0-alpha.1`**, verified locally on Linux
+Status: **alpha `0.1.0`**, verified locally on Linux
 x86_64 and Windows x86_64 with Rust 1.100.1. CI targets
 Linux/macOS/Windows but has not run on GitHub yet. The library
 and CLI package family uses `getrusty-*`; test, fuzz, and

@@ -84,13 +84,13 @@ logical_cpus() {
   echo
   echo "## Criterion Wall-Clock Results"
   echo '```text'
-  cargo bench --locked -p rusty-workspace-suite --bench criterion_suite -- --noplot
+  cargo bench --locked -p getrusty-workspace-suite --bench criterion_suite -- --noplot
   echo '```'
   echo
   echo "## Gungraun Wall-Clock Results"
   echo '```text'
   if [[ "$(uname -s)" == "Linux" ]] && command -v valgrind >/dev/null 2>&1; then
-    cargo bench --locked -p rusty-workspace-suite --bench gungraun_suite
+    cargo bench --locked -p getrusty-workspace-suite --bench gungraun_suite
   else
     echo "Not run: Gungraun requires Linux and Valgrind; this host is $(uname -s)."
   fi

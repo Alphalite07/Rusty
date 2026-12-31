@@ -17,6 +17,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 rkyv = { version = "0.8.18", default-features = false, features = ["alloc", "bytecheck"] }
 getrusty-ai = { path = "../crates/getrusty-ai" }
+getrusty-ai-cloud = { path = "../crates/getrusty-ai-cloud" }
 getrusty-core = { path = "../crates/getrusty-core", features = ["std"] }
 getrusty-interop = { path = "../crates/getrusty-interop", features = ["rkyv-ipc"] }
 getrusty-sandbox = { path = "../crates/getrusty-sandbox" }
@@ -40,4 +41,9 @@ doc = false
 [[bin]]
 name = "fuzz_sandbox_core_wasm"
 path = "fuzz_targets/fuzz_sandbox_core_wasm.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_sse_stream"
+path = "fuzz_targets/fuzz_sse_stream.rs"
 doc = false

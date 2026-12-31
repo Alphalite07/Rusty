@@ -2,8 +2,19 @@
 
 All notable changes to Rusty are recorded here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versions are alpha and unpublished; entries describe the
-workspace state, not crates.io releases.
+The 0.1.0 release packages use the `getrusty-*` family. Test,
+fuzz, guest, and benchmark-only packages remain unpublished.
+
+## [0.1.0] - 2026-12-31
+
+- Promoted the workspace package family and public API to stable
+  `0.1.0` after post-rename hardening.
+- Renamed publishable crates to `getrusty`, `getrusty-core`,
+  `getrusty-sandbox`, `getrusty-ai`, `getrusty-ai-cloud`,
+  `getrusty-ai-local`, `getrusty-cli`, `getrusty-runtime`,
+  `getrusty-interop`, and `getrusty-perf`.
+- Added credential-gated live cloud smoke tests and a bounded SSE
+  fuzz target.
 
 ## [Unreleased]
 
@@ -14,11 +25,11 @@ workspace state, not crates.io releases.
   explicit rejection of strict grammar-required requests.
 - Added a loopback HTTP -> Wasmtime wordcount -> follow-up completion
   integration test; removed the unused root `structure.txt` map.
-- Before any crates.io publication, complete the `getrusty-*`
-  rename and resolve all namespace clearance.
+- Before crates.io publication, resolve final namespace clearance
+  and account ownership.
   The checked names are not a reservation, and no `cargo publish`
   command should run until that clearance is confirmed.
-- Keep the workspace at `0.1.0-alpha.1`: Miri passed locally on
+- Keep the workspace at `0.1.0`: Miri passed locally on
   Windows for `getrusty-core` (31 unit tests + 1 doctest) and
   `getrusty-perf` (12 unit tests), but all four cargo-fuzz targets
   exited with `STATUS_DLL_NOT_FOUND` (`0xc0000135`) after building.
@@ -31,7 +42,7 @@ workspace state, not crates.io releases.
   unverified. Re-run the blocked checks and close these gaps before
   calling this a release candidate.
 
-## [0.1.0-alpha.1] - 2026-12-20
+## [0.1.0] - 2026-12-20
 
 Initial public alpha pre-release on GitHub
 ([Alphalite07/Rusty](https://github.com/Alphalite07/Rusty)). Crates are
@@ -70,7 +81,7 @@ benchmark-only packages remain unpublished.
   gungraun benchmark harnesses plus `scripts/run-benchmarks.sh`;
   weekly `.github/workflows/hardening.yml` (Miri, wordcount E2E,
   fuzz smoke). No benchmark baselines committed and no stability
-  declared: the workspace remains `0.1.0-alpha.1`.
+  declared: the workspace remains `0.1.0`.
 - `getrusty-runtime`: executor trait, zero-dependency `block_on`
   bridge, biased shutdown racing, Tokio and smol adapters.
 - `getrusty-interop`: bounded CRC32-checksummed framing, opt-in

@@ -1,6 +1,6 @@
 # Rusty Architecture
 
-Rusty is an alpha (`0.1.0-alpha.1`) Rust workspace for
+Rusty is an alpha (`0.1.0`) Rust workspace for
 capability-negotiated, safety-first infrastructure. This document
 describes the architecture **as implemented**; planned work lives in
 [ROADMAP.md](ROADMAP.md), and known gaps in
