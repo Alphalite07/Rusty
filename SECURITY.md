@@ -22,7 +22,7 @@ If you find a place where the code does not uphold one, that is a
 security bug — please report it as above.
 
 1. **Unsafe confined to one audited impl.** Every workspace crate
-   enforces `#![forbid(unsafe_code)]` except `rusty-perf`, which
+   enforces `#![forbid(unsafe_code)]` except `getrusty-perf`, which
    uses `#![deny(unsafe_code)]` with a scoped allow on exactly one
    item: the delegating `unsafe impl Allocator` for
    `BoundedAllocator`, whose safety argument is documented at the
@@ -38,7 +38,7 @@ security bug — please report it as above.
    CI.
 2. **Untrusted output tainting.** AI completions, tool-call payloads,
    and sandboxed plugin outputs are returned wrapped in
-   `rusty_core::Untrusted<T>`, which omits `Deref`, `AsRef`, and
+   `getrusty_core::Untrusted<T>`, which omits `Deref`, `AsRef`, and
    `Serialize` and redacts its payload in `Debug`. Values reach
    privileged sinks only through an explicit validator producing
    `Validated<T>`. The two deliberate exceptions — cassette
@@ -60,14 +60,14 @@ security bug — please report it as above.
    contents, and deliberately not serializable. Zeroization is
    best-effort — copies made by callers or the OS are outside the
    crate's control.
-5. **Cloud endpoint and credential handling.** `rusty-ai-cloud`
+5. **Cloud endpoint and credential handling.** `getrusty-ai-cloud`
    requires HTTPS (plaintext only to an exact loopback host under an
    explicit opt-in), rejects URLs with userinfo/queries/fragments or
    non-canonical hosts, disables redirects and environment proxies,
    caps response bodies while streaming, and scrubs the configured
    API key out of upstream error text. Keys are `SecretString`s
    validated against header injection.
-6. **Local model integrity.** `rusty-ai-local`'s model store only
+6. **Local model integrity.** `getrusty-ai-local`'s model store only
    verifies artifacts that resolve inside its root (symlinks
    included), are regular files, match a pinned SHA-256, and pass
    format-header sanity checks, with file-identity and size-change
@@ -122,7 +122,7 @@ security bug — please report it as above.
 - `BoundedAllocator` accounting is by requested layout size, not
   usable size; infallible allocation paths abort on budget
   exhaustion, as with any failing allocator.
-- GPU detection in `rusty-ai-local` is heuristic (device nodes /
+- GPU detection in `getrusty-ai-local` is heuristic (device nodes /
   driver presence, visibility variables); capabilities are
   advertised as degraded for exactly this reason.
 - The optional `mistralrs` feature pulls a large third-party tree

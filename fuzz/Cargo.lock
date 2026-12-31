@@ -824,17 +824,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
-name = "rusty-ai"
+name = "getrusty-ai"
 version = "0.1.0-alpha.1"
 dependencies = [
- "rusty-core",
+ "getrusty-core",
  "serde",
  "serde_json",
  "sha2",
 ]
 
 [[package]]
-name = "rusty-core"
+name = "getrusty-core"
 version = "0.1.0-alpha.1"
 dependencies = [
  "serde",
@@ -843,31 +843,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "rusty-fuzz"
+name = "getrusty-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "rkyv",
- "rusty-ai",
- "rusty-core",
- "rusty-interop",
- "rusty-sandbox",
+ "getrusty-ai",
+ "getrusty-core",
+ "getrusty-interop",
+ "getrusty-sandbox",
  "serde",
 ]
 
 [[package]]
-name = "rusty-interop"
+name = "getrusty-interop"
 version = "0.1.0-alpha.1"
 dependencies = [
  "rkyv",
- "rusty-core",
+ "getrusty-core",
 ]
 
 [[package]]
-name = "rusty-sandbox"
+name = "getrusty-sandbox"
 version = "0.1.0-alpha.1"
 dependencies = [
- "rusty-core",
+ "getrusty-core",
  "wasmtime",
 ]
 

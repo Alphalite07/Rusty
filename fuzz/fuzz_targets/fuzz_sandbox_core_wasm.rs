@@ -10,7 +10,7 @@ use core::time::Duration;
 use std::sync::OnceLock;
 
 use libfuzzer_sys::fuzz_target;
-use rusty_sandbox::{CoreModuleSandbox, SandboxEngine, SandboxPolicy};
+use getrusty_sandbox::{CoreModuleSandbox, SandboxEngine, SandboxPolicy};
 
 static SANDBOX: OnceLock<Option<CoreModuleSandbox>> = OnceLock::new();
 

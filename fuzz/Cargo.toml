@@ -1,5 +1,5 @@
 [package]
-name = "rusty-fuzz"
+name = "getrusty-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -16,10 +16,10 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 rkyv = { version = "0.8.18", default-features = false, features = ["alloc", "bytecheck"] }
-rusty-ai = { path = "../crates/rusty-ai" }
-rusty-core = { path = "../crates/rusty-core", features = ["std"] }
-rusty-interop = { path = "../crates/rusty-interop", features = ["rkyv-ipc"] }
-rusty-sandbox = { path = "../crates/rusty-sandbox" }
+getrusty-ai = { path = "../crates/getrusty-ai" }
+getrusty-core = { path = "../crates/getrusty-core", features = ["std"] }
+getrusty-interop = { path = "../crates/getrusty-interop", features = ["rkyv-ipc"] }
+getrusty-sandbox = { path = "../crates/getrusty-sandbox" }
 serde = { version = "1.0", features = ["derive"] }
 
 [[bin]]

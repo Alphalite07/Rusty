@@ -27,12 +27,12 @@ jobs:
           components: miri
       - uses: Swatinem/rust-cache@v2
       # Default Miri checks (UB, data races, leaks) on the tier-0
-      # crate and on rusty-perf, whose BoundedAllocator is the
+      # crate and on getrusty-perf, whose BoundedAllocator is the
       # workspace's only unsafe code.
-      - name: Run Miri on rusty-core and rusty-perf
+      - name: Run Miri on getrusty-core and getrusty-perf
         run: |
-          cargo +nightly miri test -p rusty-core --all-features
-          cargo +nightly miri test -p rusty-perf
+          cargo +nightly miri test -p getrusty-core --all-features
+          cargo +nightly miri test -p getrusty-perf
 
   e2e-wasm-component:
     name: End-to-End Wasm Component Sandbox Test
@@ -56,7 +56,7 @@ jobs:
       - name: Execute full AI -> Wasm Sandbox E2E suite
         env:
           RUSTY_WORDCOUNT_WASM: ${{ github.workspace }}/examples/plugins/wordcount-wasm/target/wasm32-wasip2/release/wordcount_wasm.wasm
-        run: cargo test -p rusty-workspace-suite --test e2e_ai_sandbox -- --ignored
+        run: cargo test -p getrusty-workspace-suite --test e2e_ai_sandbox -- --ignored
 
   fuzz-smoke:
     name: Fuzz Smoke Tests (60s per target)

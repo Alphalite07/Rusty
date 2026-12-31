@@ -10,18 +10,14 @@ type-level guardrails for secrets and untrusted (for example
 AI-generated) payloads.
 
 > **Status: alpha (`0.1.0-alpha.1`).** The public API will change.
-> Nothing here is published to crates.io, and every crate is marked
-> `publish = false`: five of the `rusty-*` names are already taken
-> on crates.io by unrelated projects. The publishable name family
-> is decided — **`getrusty`** (`getrusty`, `getrusty-core`,
+> The package family is **`getrusty`** (`getrusty`, `getrusty-core`,
 > `getrusty-sandbox`, `getrusty-ai`, `getrusty-ai-cloud`,
 > `getrusty-ai-local`, `getrusty-cli`, `getrusty-runtime`,
-> `getrusty-interop`, `getrusty-perf`), checked available as a
-> full family on crates.io on 2026-12-19 (availability is not a
-> reservation). Renaming the crates to `getrusty-*` is
-> release-prep work before any 0.1.0 publish; until then the
-> crates keep their `rusty-*` names. The project and GitHub
-> repository name stays **Rusty**. The workspace is verified locally on Linux
+> `getrusty-interop`, `getrusty-perf`). Names were checked as
+> available on crates.io on 2026-12-19; availability is not a
+> reservation or publication. Test, fuzz, and benchmark-only
+> packages remain unpublished. The project and GitHub repository
+> name stays **Rusty**. The workspace is verified locally on Linux
 > x86_64 and Windows x86_64; the CI
 > workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) additionally targets
 > macOS but has not run on GitHub yet. See
@@ -34,31 +30,31 @@ AI-generated) payloads.
 
 Ten crates, a cross-crate QA suite, fuzz targets, and an example
 guest, in dependency order.
-`rusty-core` and `rusty-perf` depend on nothing else in the
-workspace; `rusty-sandbox`, `rusty-ai`, `rusty-runtime`, and
-`rusty-interop` depend on `rusty-core` (and `rusty-ai` optionally
-on `rusty-sandbox`); `rusty-ai-cloud` and the optional `mistralrs`
-adapter in `rusty-ai-local` implement `rusty-ai`'s provider trait;
-`rusty-cli` is the `cargo-rusty` developer tool; `rusty` is an
+`getrusty-core` and `getrusty-perf` depend on nothing else in the
+workspace; `getrusty-sandbox`, `getrusty-ai`, `getrusty-runtime`, and
+`getrusty-interop` depend on `getrusty-core` (and `getrusty-ai` optionally
+on `getrusty-sandbox`); `getrusty-ai-cloud` and the optional `mistralrs`
+adapter in `getrusty-ai-local` implement `getrusty-ai`'s provider trait;
+`getrusty-cli` is the `cargo-getrusty` developer tool; `rusty` is an
 optional feature-gated facade over the rest.
 
 | Path | Package | Role |
 | --- | --- | --- |
-| `crates/rusty-core` | `rusty-core` | Tier-0: capabilities, errors, secrets, taint, shutdown (`no_std + alloc`) |
-| `crates/rusty-sandbox` | `rusty-sandbox` | Wasmtime 48 zero-WASI component sandbox |
-| `crates/rusty-ai` | `rusty-ai` | Capability router, structured output, cassettes, sandboxed tools |
-| `crates/rusty-ai-cloud` | `rusty-ai-cloud` | OpenAI-compatible and Anthropic HTTP providers |
-| `crates/rusty-ai-local` | `rusty-ai-local` | Hardware probing, verified model store, opt-in mistral.rs |
-| `crates/rusty-runtime` | `rusty-runtime` | Executor abstraction, Tokio/smol adapters |
-| `crates/rusty-interop` | `rusty-interop` | Framing, rkyv IPC, Arrow IPC |
-| `crates/rusty-perf` | `rusty-perf` | Latency histogram, bounded allocator |
-| `crates/rusty-cli` | `rusty-cli` | `cargo-rusty` (`doctor`, `audit`, `eval`) |
+| `crates/getrusty-core` | `getrusty-core` | Tier-0: capabilities, errors, secrets, taint, shutdown (`no_std + alloc`) |
+| `crates/getrusty-sandbox` | `getrusty-sandbox` | Wasmtime 48 zero-WASI component sandbox |
+| `crates/getrusty-ai` | `getrusty-ai` | Capability router, structured output, cassettes, sandboxed tools |
+| `crates/getrusty-ai-cloud` | `getrusty-ai-cloud` | OpenAI-compatible and Anthropic HTTP providers |
+| `crates/getrusty-ai-local` | `getrusty-ai-local` | Hardware probing, verified model store, opt-in mistral.rs |
+| `crates/getrusty-runtime` | `getrusty-runtime` | Executor abstraction, Tokio/smol adapters |
+| `crates/getrusty-interop` | `getrusty-interop` | Framing, rkyv IPC, Arrow IPC |
+| `crates/getrusty-perf` | `getrusty-perf` | Latency histogram, bounded allocator |
+| `crates/getrusty-cli` | `getrusty-cli` | `cargo-getrusty` (`doctor`, `audit`, `eval`) |
 | `crates/rusty` | `rusty` | Opt-in facade |
-| `tests/workspace-suite` | `rusty-workspace-suite` | Cross-crate QA and benchmarks (never published) |
+| `tests/workspace-suite` | `getrusty-workspace-suite` | Cross-crate QA and benchmarks (never published) |
 | `examples/plugins/wordcount-wasm` | `wordcount-wasm` | Standalone `wasm32-wasip2` guest |
-| `fuzz/` | `rusty-fuzz` | Standalone cargo-fuzz package (nightly) |
+| `fuzz/` | `getrusty-fuzz` | Standalone cargo-fuzz package (nightly) |
 
-### `rusty-core`
+### `getrusty-core`
 
 The tier-0 foundation:
 
@@ -85,7 +81,7 @@ The tier-0 foundation:
 `#![forbid(unsafe_code)]`, no async-runtime coupling, no I/O, and
 `no_std` + `alloc` compatible with default features disabled.
 
-### `rusty-sandbox`
+### `getrusty-sandbox`
 
 Capability-scoped WebAssembly isolation for plugins and AI agent
 tools, on Wasmtime 48 LTS:
@@ -106,11 +102,11 @@ tools, on Wasmtime 48 LTS:
   remain reachable under that grant, so this is not deterministic or
   zero-authority execution; it is never the default.
 
-### `rusty-ai`
+### `getrusty-ai`
 
 Provider-agnostic AI routing with taint-enforced outputs. This crate
 contains no provider SDK, HTTP client, or tensor engine; concrete
-adapters live in `rusty-ai-cloud` and `rusty-ai-local`.
+adapters live in `getrusty-ai-cloud` and `getrusty-ai-local`.
 
 - **`CapabilityRouter`** derives capability requirements from each
   request (modalities, tool calling, structured-output strictness,
@@ -130,12 +126,12 @@ adapters live in `rusty-ai-cloud` and `rusty-ai-local`.
   streams keep each generated text delta inside `Untrusted<String>`.
 - **Sandboxed tools** (`sandboxed-tools` feature): model tool calls
   are allowlist-checked and executed exclusively inside
-  `rusty-sandbox` component sandboxes; outputs return still tainted.
+  `getrusty-sandbox` component sandboxes; outputs return still tainted.
 
 Requests are validated before routing, and responses claiming a
 different provider id than the provider that was called are rejected.
 
-### `rusty-ai-cloud`
+### `getrusty-ai-cloud`
 
 Hardened HTTP providers implementing `AiProvider`: an
 OpenAI-compatible `/chat/completions` adapter (OpenAI, OpenRouter,
@@ -161,7 +157,7 @@ Groq, vLLM, Ollama, …) and a native Anthropic Messages adapter, over
   history format. Cloud SSE streaming is bounded and observes
   cooperative shutdown.
 
-### `rusty-ai-local`
+### `getrusty-ai-local`
 
 Local-execution infrastructure:
 
@@ -183,7 +179,7 @@ Local-execution infrastructure:
   needed for that tree to compile at all today; revisit them on
   every mistral.rs upgrade.
 
-### `rusty-cli` (`cargo-rusty`)
+### `getrusty-cli` (`cargo-getrusty`)
 
 Developer tooling, usable as `cargo rusty …` or directly:
 
@@ -197,12 +193,12 @@ Developer tooling, usable as `cargo rusty …` or directly:
   for the real `[registry] global-min-publish-age` Cargo key
   (verified on cargo 1.100.1) and calls out the unrecognised
   `min-publish-age` spelling as false protection.
-- `eval` — validates and summarises a recorded `rusty-ai` cassette
+- `eval` — validates and summarises a recorded `getrusty-ai` cassette
   (size-capped read, integrity validation, token/tool totals).
 
-### `rusty-runtime`
+### `getrusty-runtime`
 
-Executor abstraction over `rusty-core`'s shutdown primitives: a
+Executor abstraction over `getrusty-core`'s shutdown primitives: a
 zero-dependency `block_on` bridge (park/unpark), biased
 `race_with_shutdown`, and Tokio (default) / smol adapters behind a
 deliberately small object-safe trait, with raw-handle escape
@@ -212,7 +208,7 @@ Tokio runtimes are driven so spawned tasks progress; smol detached
 tasks starve until the executor is driven; detached tasks spawned
 after runtime shutdown may never run and Tokio cannot report that.
 
-### `rusty-interop`
+### `getrusty-interop`
 
 Cross-process/polyglot data plane: size-bounded, CRC32-checksummed
 framing returning `Untrusted` envelopes (CRC32 detects corruption;
@@ -221,7 +217,7 @@ IPC (pinned `>= 0.8.17`), and opt-in Apache Arrow IPC with
 stream/batch/column/row/cell quotas. Language bindings are not
 reimplemented here.
 
-### `rusty-perf`
+### `getrusty-perf`
 
 Zero-allocation logarithmic latency histogram (percentiles are
 bucket upper-bound estimates) and `BoundedAllocator`, a delegating
@@ -244,14 +240,14 @@ A `no_std` WebAssembly component implementing the `tool-plugin`
 world (counts words/lines/bytes). Being `no_std` means the built
 component imports only the bounded host-log interface, so it loads
 under the sandbox's default zero-WASI policy — proven by an
-end-to-end test in `crates/rusty-sandbox/tests/wordcount_guest.rs`
+end-to-end test in `crates/getrusty-sandbox/tests/wordcount_guest.rs`
 (build the guest, then run that ignored test with
 `RUSTY_WORDCOUNT_WASM` set; CI does exactly this). It is a standalone
 workspace excluded from the host build, with its own `Cargo.lock`.
 
 ### Testing & hardening infrastructure (Phase 5)
 
-- `tests/workspace-suite` (`rusty-workspace-suite`, never
+- `tests/workspace-suite` (`getrusty-workspace-suite`, never
   published) holds the cross-crate verification that does not
   belong in any single library crate: end-to-end AI-router →
   sandboxed-tool tests, `trybuild` compile-fail proofs that
@@ -279,12 +275,12 @@ workspace excluded from the host build, with its own `Cargo.lock`.
 ## Usage
 
 ```rust
-use rusty_core::{
+use getrusty_core::{
     CapabilityDescriptor, CapabilityId, CapabilityNegotiator, CapabilitySet,
     Requirement,
 };
 
-fn main() -> rusty_core::Result<()> {
+fn main() -> getrusty_core::Result<()> {
     let streaming = CapabilityId::parse("ai.inference.streaming")?;
 
     let mut local = CapabilitySet::new();
@@ -305,26 +301,26 @@ fn main() -> rusty_core::Result<()> {
 }
 ```
 
-(This example is also a doctest in `rusty-core`, so it is compiled and
+(This example is also a doctest in `getrusty-core`, so it is compiled and
 run by `cargo test`.)
 
 ## Features
 
 | Crate | Feature | Default | Effect |
 | --- | --- | --- | --- |
-| `rusty-core` | `std` | yes | `lifecycle` shutdown primitives and error source chaining. Disable for `no_std` + `alloc`. |
-| `rusty-core` | `serde` | no | `Serialize`/`Deserialize` for capability, error-kind, retryability, and taint-source types. Deserialization re-validates all invariants. |
-| `rusty-core` | `tracing` | no | Emits a `tracing::warn!` when an untrusted payload is released without validation. |
-| `rusty-sandbox` | `wasi-p2` | no | Enables the null-context WASI Preview 2 grant. |
-| `rusty-sandbox` | `tracing` | no | Logs captured guest-log level/length (never guest message content). |
-| `rusty-ai` | `sandboxed-tools` | no | Sandboxed tool execution bridge over `rusty-sandbox`. |
-| `rusty-ai` | `tracing` | no | Logs provider attempt failures (kind and retryability, not error text). |
-| `rusty-ai-cloud` | `tracing` | no | Provider attempt diagnostics (never keys or bodies). |
-| `rusty-ai-local` | `mistralrs` | no | In-process mistral.rs inference adapter; large dependency tree. |
-| `rusty-runtime` | `tokio` | yes | Tokio adapter (multi-thread and current-thread). |
-| `rusty-runtime` | `smol` | no | Lightweight smol executor adapter. |
-| `rusty-interop` | `rkyv-ipc` | no | Bytecheck-validated rkyv IPC helpers. |
-| `rusty-interop` | `arrow` | no | Apache Arrow IPC stream encode/decode with quotas. |
+| `getrusty-core` | `std` | yes | `lifecycle` shutdown primitives and error source chaining. Disable for `no_std` + `alloc`. |
+| `getrusty-core` | `serde` | no | `Serialize`/`Deserialize` for capability, error-kind, retryability, and taint-source types. Deserialization re-validates all invariants. |
+| `getrusty-core` | `tracing` | no | Emits a `tracing::warn!` when an untrusted payload is released without validation. |
+| `getrusty-sandbox` | `wasi-p2` | no | Enables the null-context WASI Preview 2 grant. |
+| `getrusty-sandbox` | `tracing` | no | Logs captured guest-log level/length (never guest message content). |
+| `getrusty-ai` | `sandboxed-tools` | no | Sandboxed tool execution bridge over `getrusty-sandbox`. |
+| `getrusty-ai` | `tracing` | no | Logs provider attempt failures (kind and retryability, not error text). |
+| `getrusty-ai-cloud` | `tracing` | no | Provider attempt diagnostics (never keys or bodies). |
+| `getrusty-ai-local` | `mistralrs` | no | In-process mistral.rs inference adapter; large dependency tree. |
+| `getrusty-runtime` | `tokio` | yes | Tokio adapter (multi-thread and current-thread). |
+| `getrusty-runtime` | `smol` | no | Lightweight smol executor adapter. |
+| `getrusty-interop` | `rkyv-ipc` | no | Bytecheck-validated rkyv IPC helpers. |
+| `getrusty-interop` | `arrow` | no | Apache Arrow IPC stream encode/decode with quotas. |
 | `rusty` | `core`/`runtime`/`runtime-smol`/`sandbox`/`sandbox-wasi-p2`/`ai`/`ai-sandboxed-tools`/`ai-cloud`/`ai-local`/`ai-local-mistralrs`/`interop`/`interop-arrow`/`interop-rkyv`/`perf` | no | Facade re-exports; each enables the named crate plus implied sub-features. |
 | `rusty` | `full` | no | Everything except the mistral.rs tree. |
 
@@ -338,26 +334,26 @@ cargo fmt --all -- --check
 cargo check --workspace --all-targets
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo test -p rusty-core --no-default-features
-cargo test -p rusty-sandbox --features wasi-p2
-cargo test -p rusty-ai --features sandboxed-tools
-cargo test -p rusty-interop --features rkyv-ipc,arrow
-cargo test -p rusty-runtime --features tokio,smol
+cargo test -p getrusty-core --no-default-features
+cargo test -p getrusty-sandbox --features wasi-p2
+cargo test -p getrusty-ai --features sandboxed-tools
+cargo test -p getrusty-interop --features rkyv-ipc,arrow
+cargo test -p getrusty-runtime --features tokio,smol
 # Linux all-feature checks, excluding the optional ML adapter:
-cargo test --workspace --exclude rusty-ai-local --exclude rusty --all-features
-cargo clippy --workspace --exclude rusty-ai-local --exclude rusty --all-targets --all-features -- -D warnings
+cargo test --workspace --exclude getrusty-ai-local --exclude getrusty --all-features
+cargo clippy --workspace --exclude getrusty-ai-local --exclude getrusty --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude rusty-ai-local --exclude rusty --all-features --no-deps
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude getrusty-ai-local --exclude getrusty --all-features --no-deps
 cargo deny check   # optional; requires cargo-deny
-cargo run -p rusty-cli -- rusty doctor
+cargo run -p getrusty-cli -- doctor
 # Cross-crate QA suite only (also included in the workspace run):
-cargo test -p rusty-workspace-suite
+cargo test -p getrusty-workspace-suite
 # Benchmarks compile-check / smoke (no baselines committed):
-cargo bench -p rusty-workspace-suite --bench criterion_suite -- --test
+cargo bench -p getrusty-workspace-suite --bench criterion_suite -- --test
 # Fuzz targets (standalone package; requires nightly + cargo-fuzz):
 cargo +nightly fuzz run fuzz_interop_frame -- -max_total_time=60
 # Miri UB audit of core + the bounded allocator (nightly):
-cargo +nightly miri test -p rusty-core -p rusty-perf
+cargo +nightly miri test -p getrusty-core -p getrusty-perf
 # Example guest (standalone workspace):
 cargo build --manifest-path examples/plugins/wordcount-wasm/Cargo.toml \
     --target wasm32-wasip2 --release

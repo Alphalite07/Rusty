@@ -33,7 +33,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Check no_std core compatibility
-        run: cargo check -p rusty-core --no-default-features
+        run: cargo check -p getrusty-core --no-default-features
 
       # Default features on every OS. --all-features additionally
       # enables the mistralrs local-inference tree, which is heavy
@@ -54,17 +54,17 @@ jobs:
 
       - name: Clippy strict lints (all features except the mistral.rs tree and the facade, Linux; facade is covered by the feature matrix)
         if: matrix.os == 'ubuntu-latest'
-        run: cargo clippy --workspace --exclude rusty-ai-local --exclude rusty --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --exclude getrusty-ai-local --exclude getrusty --all-targets --all-features -- -D warnings
 
       - name: Run workspace test suite (all features except the mistral.rs tree and the facade, Linux; facade is covered by the feature matrix)
         if: matrix.os == 'ubuntu-latest'
-        run: cargo test --workspace --exclude rusty-ai-local --exclude rusty --all-features
+        run: cargo test --workspace --exclude getrusty-ai-local --exclude getrusty --all-features
 
       # The getting-started snippet is a compiled example; run it
       # so docs cannot silently drift from the API.
       - name: Run getting-started example
         if: matrix.os == 'ubuntu-latest'
-        run: cargo run -p rusty --features ai,runtime --example getting_started
+        run: cargo run -p getrusty --features ai,runtime --example getting_started
 
       - name: Build documentation (default and all features)
         if: matrix.os == 'ubuntu-latest'
@@ -72,7 +72,7 @@ jobs:
           RUSTDOCFLAGS: "-D warnings"
         run: |
           cargo doc --workspace --no-deps
-          cargo doc --workspace --exclude rusty-ai-local --exclude rusty --all-features --no-deps
+          cargo doc --workspace --exclude getrusty-ai-local --exclude getrusty --all-features --no-deps
 
   # Explicit supported feature combinations rather than a blind
   # feature powerset; each combination must stay warning-free under
@@ -85,61 +85,61 @@ jobs:
       matrix:
         include:
           - name: core no-default
-            args: -p rusty-core --no-default-features
+            args: -p getrusty-core --no-default-features
           - name: core no-default+serde
-            args: -p rusty-core --no-default-features --features serde
+            args: -p getrusty-core --no-default-features --features serde
           - name: core no-default+tracing
-            args: -p rusty-core --no-default-features --features tracing
+            args: -p getrusty-core --no-default-features --features tracing
           - name: core no-default+serde,tracing
-            args: -p rusty-core --no-default-features --features serde,tracing
+            args: -p getrusty-core --no-default-features --features serde,tracing
           - name: sandbox default
-            args: -p rusty-sandbox
+            args: -p getrusty-sandbox
           - name: sandbox wasi-p2
-            args: -p rusty-sandbox --features wasi-p2
+            args: -p getrusty-sandbox --features wasi-p2
           - name: sandbox tracing
-            args: -p rusty-sandbox --features tracing
+            args: -p getrusty-sandbox --features tracing
           - name: ai default
-            args: -p rusty-ai
+            args: -p getrusty-ai
           - name: ai sandboxed-tools
-            args: -p rusty-ai --features sandboxed-tools
+            args: -p getrusty-ai --features sandboxed-tools
           - name: ai tracing
-            args: -p rusty-ai --features tracing
+            args: -p getrusty-ai --features tracing
           - name: ai-cloud default
-            args: -p rusty-ai-cloud
+            args: -p getrusty-ai-cloud
           - name: ai-cloud tracing
-            args: -p rusty-ai-cloud --features tracing
+            args: -p getrusty-ai-cloud --features tracing
           - name: ai-local default
-            args: -p rusty-ai-local
+            args: -p getrusty-ai-local
           - name: cli default
-            args: -p rusty-cli
+            args: -p getrusty-cli
           - name: runtime default (tokio)
-            args: -p rusty-runtime
+            args: -p getrusty-runtime
           - name: runtime smol only
-            args: -p rusty-runtime --no-default-features --features smol
+            args: -p getrusty-runtime --no-default-features --features smol
           - name: runtime no adapter
-            args: -p rusty-runtime --no-default-features
+            args: -p getrusty-runtime --no-default-features
           - name: runtime all adapters
-            args: -p rusty-runtime --all-features
+            args: -p getrusty-runtime --all-features
           - name: interop default (framing)
-            args: -p rusty-interop
+            args: -p getrusty-interop
           - name: interop rkyv-ipc
-            args: -p rusty-interop --features rkyv-ipc
+            args: -p getrusty-interop --features rkyv-ipc
           - name: interop arrow
-            args: -p rusty-interop --features arrow
+            args: -p getrusty-interop --features arrow
           - name: interop all
-            args: -p rusty-interop --all-features
+            args: -p getrusty-interop --all-features
           - name: perf default
-            args: -p rusty-perf
+            args: -p getrusty-perf
           - name: facade none
-            args: -p rusty --no-default-features
+            args: -p getrusty --no-default-features
           - name: facade core
-            args: -p rusty --features core
+            args: -p getrusty --features core
           - name: facade runtime
-            args: -p rusty --features runtime
+            args: -p getrusty --features runtime
           - name: facade interop-arrow+rkyv
-            args: -p rusty --features interop-arrow,interop-rkyv
+            args: -p getrusty --features interop-arrow,interop-rkyv
           - name: facade full (excl. mistralrs)
-            args: -p rusty --features full
+            args: -p getrusty --features full
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.100.1
@@ -178,7 +178,7 @@ jobs:
       - name: Run guest end-to-end in sandbox (zero-WASI policy)
         env:
           RUSTY_WORDCOUNT_WASM: ${{ github.workspace }}/examples/plugins/wordcount-wasm/target/wasm32-wasip2/release/wordcount_wasm.wasm
-        run: cargo test -p rusty-sandbox --test wordcount_guest -- --ignored
+        run: cargo test -p getrusty-sandbox --test wordcount_guest -- --ignored
 
   security-audit:
     name: Supply-chain and advisory audit
@@ -202,6 +202,6 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Test mistralrs adapter
-        run: cargo test -p rusty-ai-local --features mistralrs
+        run: cargo test -p getrusty-ai-local --features mistralrs
       - name: Clippy mistralrs adapter
-        run: cargo clippy -p rusty-ai-local --features mistralrs --all-targets -- -D warnings
+        run: cargo clippy -p getrusty-ai-local --features mistralrs --all-targets -- -D warnings

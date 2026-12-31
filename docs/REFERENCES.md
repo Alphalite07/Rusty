@@ -20,7 +20,7 @@ live-verified (HTTP 200) on 2026-12-19.
 - **crates.io Package Index:**
   [rust-lang/crates.io-index](https://github.com/rust-lang/crates.io-index)
 
-## WebAssembly Sandboxing (`rusty-sandbox` & `wit/`)
+## WebAssembly Sandboxing (`getrusty-sandbox` & `wit/`)
 
 - **Wasmtime Runtime (48 LTS):**
   [bytecodealliance/wasmtime](https://github.com/bytecodealliance/wasmtime)
@@ -29,14 +29,14 @@ live-verified (HTTP 200) on 2026-12-19.
 - **WIT (Wasm Interface Types) Design & Specification:**
   [component-model.bytecodealliance.org/design/wit.html](https://component-model.bytecodealliance.org/design/wit.html)
 
-## Async Runtimes (`rusty-runtime`)
+## Async Runtimes (`getrusty-runtime`)
 
 - **Tokio Async Runtime:**
   [tokio-rs/tokio](https://github.com/tokio-rs/tokio)
 - **smol Async Runtime:**
   [smol-rs/smol](https://github.com/smol-rs/smol)
 
-## Interoperability & Serialization (`rusty-interop`)
+## Interoperability & Serialization (`getrusty-interop`)
 
 - **Apache Arrow Columnar & IPC Format Specification:**
   [arrow.apache.org/docs/format/Columnar.html](https://arrow.apache.org/docs/format/Columnar.html)
@@ -45,14 +45,14 @@ live-verified (HTTP 200) on 2026-12-19.
 - **rkyv & bytecheck Zero-Copy Deserialization:**
   [rkyv/rkyv](https://github.com/rkyv/rkyv)
 
-## Secrets & Constant-Time Primitives (`rusty-core`)
+## Secrets & Constant-Time Primitives (`getrusty-core`)
 
 - **subtle (Constant-Time Traits & Operations):**
   [dalek-cryptography/subtle](https://github.com/dalek-cryptography/subtle)
 - **zeroize (Memory Zeroization Utilities):**
   [RustCrypto/utils](https://github.com/RustCrypto/utils)
 
-## Local Inference (`rusty-ai-local`)
+## Local Inference (`getrusty-ai-local`)
 
 - **mistral.rs Local Inference Engine:**
   [EricLBuehler/mistral.rs](https://github.com/EricLBuehler/mistral.rs)

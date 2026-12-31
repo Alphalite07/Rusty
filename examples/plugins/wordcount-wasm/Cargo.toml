@@ -27,7 +27,7 @@ serde = { version = "1.0.229", default-features = false, features = ["derive", "
 serde_json = { version = "1.0.154", default-features = false, features = ["alloc"] }
 # No `std` feature: the guest is no_std + alloc so the built component
 # imports only the `rusty:sandbox/host-log` interface from the WIT
-# world and loads under rusty-sandbox's default zero-WASI policy.
+# world and loads under getrusty-sandbox's default zero-WASI policy.
 wit-bindgen = { version = "0.54", default-features = false, features = ["macros", "realloc"] }
 
 [profile.release]

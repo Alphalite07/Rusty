@@ -18,7 +18,7 @@ the API and these trade-offs will change.
   Cassettes contain raw model output and are sensitive by
   construction.
 - **Multi-turn assistant tool history** with call/result correlation,
-  plus runtime-agnostic streaming in `rusty-ai`; cloud SSE frames are
+  plus runtime-agnostic streaming in `getrusty-ai`; cloud SSE frames are
   size-capped and provider deltas remain `Untrusted<String>`.
 - **Anthropic structured JSON output** through its native schema
   format, explicitly opt-in per configured model. Strict
@@ -65,7 +65,7 @@ the API and these trade-offs will change.
   overridden.
 - **Platform coverage**: verified locally on Windows x86_64,
   including the Wasmtime 48 zero-WASI guest E2E, Miri for
-  `rusty-core`/`rusty-perf`, and compile-fail/property/concurrency
+  `getrusty-core`/`getrusty-perf`, and compile-fail/property/concurrency
   suites. The fuzz binaries compile but cannot start on this host
   because a runtime DLL is missing. Linux and macOS have not been
   verified locally, and CI has not run on GitHub yet.
@@ -74,8 +74,9 @@ the API and these trade-offs will change.
 
 ## Not yet
 
-- Live-provider integration tests (cloud adapters are tested
-  against recorded/mocked shapes, not real endpoints).
+- Live-provider integration tests (mocked and loopback coverage is
+  complete; ignored opt-in OpenAI-compatible and Anthropic smoke
+  tests require operator-supplied credentials).
 - Sustained fuzzing campaigns (four cargo-fuzz targets and seed
   corpora exist, with weekly 60-second smoke runs in the
   hardening workflow; the Windows local launch attempt is blocked
@@ -86,12 +87,8 @@ the API and these trade-offs will change.
   quiet-system benchmark baselines remain open (a Windows smoke
   report is recorded, not a baseline; see
   [benchmarks/METHODOLOGY.md](benchmarks/METHODOLOGY.md)). Miri
-  passes locally for `rusty-core` and `rusty-perf`, and also runs
+  passes locally for `getrusty-core` and `getrusty-perf`, and also runs
   in the weekly hardening workflow; neither workflow has run on
   GitHub yet.
-- The `getrusty-*` crate rename (publishable names decided
-  2026-12-19 and checked available as a family; rename is
-  release prep); every crate is still `rusty-*` and
-  `publish = false`.
 - Language bindings (PyO3/UniFFI/Diplomat/NAPI-RS/cxx) — interop
   provides the data plane, not bindings.

@@ -19,8 +19,8 @@ workspace state, not crates.io releases.
   The checked names are not a reservation, and no `cargo publish`
   command should run until that clearance is confirmed.
 - Keep the workspace at `0.1.0-alpha.1`: Miri passed locally on
-  Windows for `rusty-core` (31 unit tests + 1 doctest) and
-  `rusty-perf` (12 unit tests), but all four cargo-fuzz targets
+  Windows for `getrusty-core` (31 unit tests + 1 doctest) and
+  `getrusty-perf` (12 unit tests), but all four cargo-fuzz targets
   exited with `STATUS_DLL_NOT_FOUND` (`0xc0000135`) after building.
   The Criterion report is a Windows smoke run on a dirty worktree,
   not a quiet-hardware baseline; Gungraun was not run because this
@@ -35,34 +35,33 @@ workspace state, not crates.io releases.
 
 Initial public alpha pre-release on GitHub
 ([Alphalite07/Rusty](https://github.com/Alphalite07/Rusty)). Crates are
-not yet published to crates.io (`publish = false` pending the decided
-`getrusty-*` release-prep rename).
+not yet published to crates.io. The library and CLI package family
+has since been renamed to `getrusty-*`; test, fuzz, guest, and
+benchmark-only packages remain unpublished.
 
 ### Added
 
-- Core crates: `rusty-core` (`no_std + alloc` capability negotiation,
+- Core crates: `getrusty-core` (`no_std + alloc` capability negotiation,
   structured errors, redacted zeroizing secrets, `Untrusted`/`Validated`
-  taint types, cooperative shutdown), `rusty-sandbox` (Wasmtime 48 LTS
-  zero-WASI Component Model host + `CoreModuleSandbox`), `rusty-ai`
+  taint types, cooperative shutdown), `getrusty-sandbox` (Wasmtime 48 LTS
+  zero-WASI Component Model host + `CoreModuleSandbox`), `getrusty-ai`
   (capability router, taint-enforced structured JSON, SHA-256
-  cassettes, optional `sandboxed-tools`), `rusty-ai-cloud` (hardened
-  OpenAI-compatible & Anthropic HTTP adapters), `rusty-ai-local`
+  cassettes, optional `sandboxed-tools`), `getrusty-ai-cloud` (hardened
+  OpenAI-compatible & Anthropic HTTP adapters), `getrusty-ai-local`
   (heuristic hardware probing, SHA-256-pinned `VerifiedModelStore`,
-  opt-in `mistralrs` adapter), and `rusty-cli` (`cargo-rusty`
+  opt-in `mistralrs` adapter), and `getrusty-cli` (`cargo-getrusty`
   `doctor`/`audit`/`eval`), plus the `no_std` `wordcount-wasm` guest.
 - Windows x86_64 verification pass (rustc/cargo 1.100.1): fixed
-  Windows-only `clippy::needless_bool` in `rusty-cli`'s PATH
-  helper and `rusty-cli` audit test stubbing so Windows builds,
+  Windows-only `clippy::needless_bool` in `getrusty-cli`'s PATH
+  helper and `getrusty-cli` audit test stubbing so Windows builds,
   clippy `-D warnings`, unit/property/compile-fail/concurrency
   tests, and the `wordcount-wasm` zero-WASI E2E tests all pass.
 - Verified upstream reference catalogue ([docs/REFERENCES.md](docs/REFERENCES.md)).
-- Publishable crate-name family decided: `getrusty` /
-  `getrusty-*` (checked available on crates.io 2026-12-19, not a
-  reservation). Crates remain `rusty-*` + `publish = false`; the
-  rename is release prep before any 0.1.0 publish. Project name
-  stays Rusty.
+- Publishable crate-name family: `getrusty` / `getrusty-*`
+  (checked available on crates.io 2026-12-19, not a reservation).
+  The package rename is complete; project name remains Rusty.
 - Phase 5 hardening infrastructure: `tests/workspace-suite`
-  (`rusty-workspace-suite`, `publish = false`) with end-to-end
+  (`getrusty-workspace-suite`, `publish = false`) with end-to-end
   AI-router/sandboxed-tool tests, `trybuild` compile-fail proofs
   for the taint/secret boundaries, `proptest` invariant tests,
   and multi-threaded concurrency stress tests; standalone
@@ -72,12 +71,12 @@ not yet published to crates.io (`publish = false` pending the decided
   weekly `.github/workflows/hardening.yml` (Miri, wordcount E2E,
   fuzz smoke). No benchmark baselines committed and no stability
   declared: the workspace remains `0.1.0-alpha.1`.
-- `rusty-runtime`: executor trait, zero-dependency `block_on`
+- `getrusty-runtime`: executor trait, zero-dependency `block_on`
   bridge, biased shutdown racing, Tokio and smol adapters.
-- `rusty-interop`: bounded CRC32-checksummed framing, opt-in
+- `getrusty-interop`: bounded CRC32-checksummed framing, opt-in
   bytecheck-validated rkyv IPC, opt-in Apache Arrow IPC with
   quotas.
-- `rusty-perf`: zero-allocation latency histogram and
+- `getrusty-perf`: zero-allocation latency histogram and
   `BoundedAllocator` (the workspace's only `unsafe` code: one
   audited delegating `Allocator` impl).
 - `rusty` facade crate with honest opt-in features (`full`
@@ -96,7 +95,7 @@ not yet published to crates.io (`publish = false` pending the decided
 ### Fixed
 
 - Broken rustdoc intra-doc links under default / `--no-default-features`
-  builds in `rusty-sandbox` (`WasiGrant::MinimalNullContext`) and
-  `rusty-core` (`lifecycle`).
+  builds in `getrusty-sandbox` (`WasiGrant::MinimalNullContext`) and
+  `getrusty-core` (`lifecycle`).
 - Removed the obsolete root `structure.txt`; the workspace map is
   maintained in `README.md`.

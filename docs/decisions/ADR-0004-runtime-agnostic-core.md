@@ -10,8 +10,8 @@ semantics differ).
 
 ## Decision
 
-`rusty-core` depends on no runtime; shutdown primitives use only
-the standard `Waker` API. `rusty-runtime` provides a deliberately
+`getrusty-core` depends on no runtime; shutdown primitives use only
+the standard `Waker` API. `getrusty-runtime` provides a deliberately
 small object-safe `RuntimeExecutor` trait (name, capabilities,
 detached spawn, boxed `block_on` for `Result<()>`), typed inherent
 methods on each adapter, a zero-dependency `block_on` bridge, and

@@ -3,7 +3,7 @@
 //! The guest is deliberately `no_std` + `alloc`. A `std` guest built
 //! for `wasm32-wasip2` imports a broad set of `wasi:*` interfaces
 //! (clocks, random, stdio, ...) even when the plugin logic uses none
-//! of them, and `rusty-sandbox`'s default policy rejects any import
+//! of them, and `getrusty-sandbox`'s default policy rejects any import
 //! other than the bounded `rusty:sandbox/host-log` channel. Building
 //! without `std` keeps this component inside the default
 //! least-privilege world: it loads and runs under

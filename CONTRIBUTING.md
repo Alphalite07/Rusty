@@ -28,7 +28,7 @@ cargo test --workspace --all-features
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps
 cargo deny check
-cargo run -p rusty-cli -- rusty audit --strict
+cargo run -p getrusty-cli -- audit --strict
 ```
 
 The feature matrix is deliberately scoped, not a blind powerset:
@@ -40,7 +40,7 @@ Cross-crate verification lives in `tests/workspace-suite`
 benchmark harnesses) and runs with the workspace test suite. The
 `trybuild` `.stderr` snapshots are rustc-version-sensitive:
 regenerate with
-`TRYBUILD=overwrite cargo test -p rusty-workspace-suite --test compile_fail`
+`TRYBUILD=overwrite cargo test -p getrusty-workspace-suite --test compile_fail`
 and re-read them to confirm each case still fails for the
 intended reason. Fuzz targets live in the standalone `fuzz/`
 package (nightly + `cargo-fuzz`); the weekly hardening workflow
@@ -56,11 +56,11 @@ work until verified.
 
 - **No fake metadata.** No guessed repository URLs or
   contact addresses ([ADR-0006](docs/decisions/ADR-0006-no-fake-metadata.md)).
-  Every crate stays `publish = false` until the decided
-  `getrusty-*` rename (release prep) is done.
+  Library and CLI packages use the `getrusty-*` family; test,
+  fuzz, and benchmark-only packages stay `publish = false`.
 - **Unsafe policy.** `unsafe` is forbidden in workspace crates.
   The single exception is the audited delegating `Allocator`
-  impl in `rusty-perf` (scoped allow, documented safety
+  impl in `getrusty-perf` (scoped allow, documented safety
   argument); the example guest's wit-bindgen shims are the other
   documented exception. New `unsafe` needs the same treatment:
   confined, justified, and reviewed.

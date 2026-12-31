@@ -2,23 +2,21 @@
 
 Status: **alpha `0.1.0-alpha.1`**, verified locally on Linux
 x86_64 and Windows x86_64 with Rust 1.100.1. CI targets
-Linux/macOS/Windows but has not run on GitHub yet. Nothing is
-published; every crate is `publish = false` pending the
-`getrusty-*` release-prep rename (below).
+Linux/macOS/Windows but has not run on GitHub yet. The library
+and CLI package family uses `getrusty-*`; test, fuzz, and
+benchmark-only packages remain unpublished.
 
 **Crate naming (decided 2026-12-19):** the publishable family is
 **`getrusty`** — `getrusty`, `getrusty-core`, `getrusty-sandbox`,
 `getrusty-ai`, `getrusty-ai-cloud`, `getrusty-ai-local`,
 `getrusty-cli`, `getrusty-runtime`, `getrusty-interop`,
 `getrusty-perf` — checked available on crates.io as a full
-family that day (5 of 10 `rusty-*` names are taken; availability
-is not a reservation). Crates keep their `rusty-*` names for
-now; renaming to `getrusty-*` is release-prep work before any
-0.1.0 publish. The project/GitHub repository name stays Rusty.
+family that day (availability is not a reservation). The crate
+rename is complete. The project/GitHub repository name stays Rusty.
 
 ## Done
 
-- **Phase 1 — foundation**: `rusty-core` capability negotiation,
+- **Phase 1 — foundation**: `getrusty-core` capability negotiation,
   structured errors, redacted secrets, taint types, shutdown
   primitives; `no_std + alloc` compatible.
 - **Phase 2 — governance**: CI workflow, `cargo-deny` policy,
@@ -29,7 +27,7 @@ now; renaming to `getrusty-*` is release-prep work before any
   outputs, cassettes, sandboxed tools; cloud providers
   (OpenAI-compatible, Anthropic); local hardware probing, verified
   model store, opt-in mistral.rs adapter.
-- **Phase 3C — CLI and guest**: `cargo-rusty` doctor/audit/eval;
+- **Phase 3C — CLI and guest**: `cargo-getrusty` doctor/audit/eval;
   `no_std` wordcount guest proven end-to-end under zero-WASI.
 - **Phase 4 — runtime/interop/perf/docs**: Tokio/smol adapters and
   sync/async bridges; bounded framing, validated rkyv IPC, Arrow
@@ -69,12 +67,11 @@ now; renaming to `getrusty-*` is release-prep work before any
   [docs/benchmarks/METHODOLOGY.md](docs/benchmarks/METHODOLOGY.md).
   A Windows smoke report is recorded, but is not a baseline because
   it ran on a dirty worktree and shared hardware.
-- Live-provider integration tests against real cloud endpoints.
+- Live-provider integration-test harnesses against real cloud
+  endpoints, available as ignored credential-gated smoke tests.
 - Real-model end-to-end test for the mistral.rs adapter;
   remove the accepted `zip` advisory ignores when
   candle/mistral.rs allow it.
-- `getrusty-*` crate rename and crates.io release process (names
-  decided; rename is release prep).
 
 ## Explicit non-goals
 

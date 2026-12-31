@@ -8,19 +8,19 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use rusty_ai::cassette::fingerprint_request;
-use rusty_ai::provider::{AiProvider, BoxFuture, caps};
-use rusty_ai::{
+use getrusty_ai::cassette::fingerprint_request;
+use getrusty_ai::provider::{AiProvider, BoxFuture, caps};
+use getrusty_ai::{
     CapabilityRouter, Cassette, CassetteEntry, CassetteProvider, CompletionRequest,
     CompletionResponse, ContentPart, FinishReason, Message, Role, SandboxedToolRegistry, ToolCall,
     ToolDefinition, UsageMetrics, extract_validated_json,
 };
-use rusty_ai_cloud::{OpenAiCompatConfig, OpenAiCompatProvider};
-use rusty_core::{
+use getrusty_ai_cloud::{OpenAiCompatConfig, OpenAiCompatProvider};
+use getrusty_core::{
     CapabilityDescriptor, CapabilityId, CapabilitySet, ErrorKind, Result, RustyError, TaintSource,
 };
-use rusty_runtime::block_on;
-use rusty_sandbox::{CompiledToolPlugin, SandboxEngine, SandboxPolicy};
+use getrusty_runtime::block_on;
+use getrusty_sandbox::{CompiledToolPlugin, SandboxEngine, SandboxPolicy};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

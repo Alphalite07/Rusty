@@ -10,7 +10,7 @@
 //! for an incidental reason (missing import, renamed item) proves
 //! nothing:
 //!
-//! `TRYBUILD=overwrite cargo test -p rusty-workspace-suite --test compile_fail`
+//! `TRYBUILD=overwrite cargo test -p getrusty-workspace-suite --test compile_fail`
 
 #![forbid(unsafe_code)]
 

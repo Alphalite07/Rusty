@@ -1,0 +1,27 @@
+[package]
+name = "getrusty-cli"
+description = "Developer diagnostics, supply-chain audit, and AI cassette evaluation CLI (cargo-getrusty) for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["cli", "cargo", "diagnostics", "audit"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "cargo-getrusty"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+getrusty-ai = { workspace = true }
+getrusty-ai-local = { workspace = true }
+getrusty-core = { workspace = true, features = ["std"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -2427,6 +2427,139 @@ dependencies = [
 ]
 
 [[package]]
+name = "getrusty"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "getrusty-ai",
+ "getrusty-ai-cloud",
+ "getrusty-ai-local",
+ "getrusty-core",
+ "getrusty-interop",
+ "getrusty-perf",
+ "getrusty-runtime",
+ "getrusty-sandbox",
+ "serde",
+]
+
+[[package]]
+name = "getrusty-ai"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "getrusty-core",
+ "getrusty-sandbox",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tracing",
+ "wat",
+]
+
+[[package]]
+name = "getrusty-ai-cloud"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "getrusty-ai",
+ "getrusty-core",
+ "reqwest 0.13.5",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "getrusty-ai-local"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "getrusty-ai",
+ "getrusty-core",
+ "mistralrs",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokenizers 0.21.4",
+ "toktrie_hf_tokenizers",
+]
+
+[[package]]
+name = "getrusty-cli"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "clap",
+ "getrusty-ai",
+ "getrusty-ai-local",
+ "getrusty-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "getrusty-core"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "subtle",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "getrusty-interop"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "arrow-array",
+ "arrow-ipc",
+ "arrow-schema",
+ "getrusty-core",
+ "rkyv",
+]
+
+[[package]]
+name = "getrusty-perf"
+version = "0.1.0-alpha.1"
+
+[[package]]
+name = "getrusty-runtime"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "getrusty-core",
+ "smol",
+ "tokio",
+]
+
+[[package]]
+name = "getrusty-sandbox"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "getrusty-core",
+ "tracing",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wat",
+]
+
+[[package]]
+name = "getrusty-workspace-suite"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "criterion",
+ "getrusty-ai",
+ "getrusty-ai-cloud",
+ "getrusty-core",
+ "getrusty-interop",
+ "getrusty-perf",
+ "getrusty-runtime",
+ "getrusty-sandbox",
+ "gungraun",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "trybuild",
+ "wat",
+]
+
+[[package]]
 name = "gif"
 version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5319,83 +5452,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
-name = "rusty"
-version = "0.1.0-alpha.1"
-dependencies = [
- "rusty-ai",
- "rusty-ai-cloud",
- "rusty-ai-local",
- "rusty-core",
- "rusty-interop",
- "rusty-perf",
- "rusty-runtime",
- "rusty-sandbox",
- "serde",
-]
-
-[[package]]
-name = "rusty-ai"
-version = "0.1.0-alpha.1"
-dependencies = [
- "rusty-core",
- "rusty-sandbox",
- "serde",
- "serde_json",
- "sha2",
- "tracing",
- "wat",
-]
-
-[[package]]
-name = "rusty-ai-cloud"
-version = "0.1.0-alpha.1"
-dependencies = [
- "reqwest 0.13.5",
- "rusty-ai",
- "rusty-core",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rusty-ai-local"
-version = "0.1.0-alpha.1"
-dependencies = [
- "mistralrs",
- "rusty-ai",
- "rusty-core",
- "serde",
- "serde_json",
- "sha2",
- "tokenizers 0.21.4",
- "toktrie_hf_tokenizers",
-]
-
-[[package]]
-name = "rusty-cli"
-version = "0.1.0-alpha.1"
-dependencies = [
- "clap",
- "rusty-ai",
- "rusty-ai-local",
- "rusty-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "rusty-core"
-version = "0.1.0-alpha.1"
-dependencies = [
- "serde",
- "serde_json",
- "subtle",
- "tracing",
- "zeroize",
-]
-
-[[package]]
 name = "rusty-fork"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5405,62 +5461,6 @@ dependencies = [
  "quick-error 1.2.3",
  "tempfile",
  "wait-timeout",
-]
-
-[[package]]
-name = "rusty-interop"
-version = "0.1.0-alpha.1"
-dependencies = [
- "arrow-array",
- "arrow-ipc",
- "arrow-schema",
- "rkyv",
- "rusty-core",
-]
-
-[[package]]
-name = "rusty-perf"
-version = "0.1.0-alpha.1"
-
-[[package]]
-name = "rusty-runtime"
-version = "0.1.0-alpha.1"
-dependencies = [
- "rusty-core",
- "smol",
- "tokio",
-]
-
-[[package]]
-name = "rusty-sandbox"
-version = "0.1.0-alpha.1"
-dependencies = [
- "rusty-core",
- "tracing",
- "wasmtime",
- "wasmtime-wasi",
- "wat",
-]
-
-[[package]]
-name = "rusty-workspace-suite"
-version = "0.1.0-alpha.1"
-dependencies = [
- "criterion",
- "gungraun",
- "proptest",
- "rusty-ai",
- "rusty-ai-cloud",
- "rusty-core",
- "rusty-interop",
- "rusty-perf",
- "rusty-runtime",
- "rusty-sandbox",
- "serde",
- "serde_json",
- "tokio",
- "trybuild",
- "wat",
 ]
 
 [[package]]

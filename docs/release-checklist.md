@@ -1,10 +1,10 @@
-# Future `getrusty-*` rename checklist
+# `getrusty-*` release checklist
 
-The workspace intentionally remains unpublished. Every crate must keep
-`publish = false`; do not run `cargo publish` or upload packages to
-crates.io as part of this rename or its verification.
+The library and CLI packages use publishable `getrusty-*` names.
+Test, fuzz, guest, and benchmark-only packages must remain
+`publish = false`; do not publish those packages.
 
-Before starting the rename:
+Before a release:
 
 - Confirm the `getrusty` / `getrusty-*` names are still available and
   resolve namespace conflicts with existing projects, crates, and
@@ -12,10 +12,10 @@ Before starting the rename:
 - Obtain an explicit release decision and record any required legal,
   trademark, or ownership review. Keep the GitHub project/repository
   name `Rusty` unless that decision explicitly changes it.
-- Confirm every package in the root workspace and standalone guest,
-  fuzz, and test workspaces is still `publish = false`.
+- Confirm standalone guest, fuzz, and test workspaces are still
+  `publish = false`.
 
-During the rename:
+During release preparation:
 
 - Rename package names and every internal dependency consistently,
   including optional features, facade re-exports, examples, tests,
@@ -25,7 +25,8 @@ During the rename:
   dependencies.
 - Keep the release version unchanged unless separately approved.
 - Preserve `forbid(unsafe_code)`, strict deny lints, dependency policy,
-  and the no-publication posture.
+  and the publication exclusion for test, fuzz, guest, and benchmark
+  packages.
 
 Before merging rename changes:
 

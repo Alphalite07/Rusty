@@ -8,17 +8,15 @@
 - Optional: `cargo-deny` for the supply-chain gate
   (`cargo install cargo-deny`).
 
-Nothing is published to crates.io yet; work from a checkout of
-this repository. Every crate is `publish = false` pending the
-decided `getrusty-*` release-prep rename (see
-[ADR-0006](decisions/ADR-0006-no-fake-metadata.md)).
+Library and CLI packages use the `getrusty-*` crate family.
+Test, fuzz, and benchmark-only packages remain unpublished.
 
 ## First run
 
 ```sh
 cargo test --workspace
-cargo run -p rusty-cli -- rusty doctor
-cargo run -p rusty-cli -- rusty audit --strict
+cargo run -p getrusty-cli -- doctor
+cargo run -p getrusty-cli -- audit --strict
 ```
 
 `doctor` reports toolchain/hardware state; `audit --strict`
@@ -33,7 +31,7 @@ It uses the facade crate with the `ai` and `runtime` features and
 replays a recorded cassette, so it needs no API key or network:
 
 ```sh
-cargo run -p rusty --features ai,runtime --example getting_started
+cargo run -p getrusty --features ai,runtime --example getting_started
 ```
 
 ```rust
@@ -75,7 +73,7 @@ fn main() -> rusty::core::Result<()> {
     router.register(Arc::new(CassetteProvider::new("ci-replay", cassette)?))?;
 
     // The router is executor-agnostic; drive it with the
-    // zero-dependency bridge from rusty-runtime.
+    // zero-dependency bridge from getrusty-runtime.
     let outcome = rusty::runtime::block_on(router.complete(&request))?;
     assert_eq!(outcome.selected_provider, "ci-replay");
 
@@ -94,14 +92,14 @@ cargo build --manifest-path examples/plugins/wordcount-wasm/Cargo.toml \
     --target wasm32-wasip2 --release
 # POSIX shell (Linux / macOS):
 RUSTY_WORDCOUNT_WASM="$PWD/examples/plugins/wordcount-wasm/target/wasm32-wasip2/release/wordcount_wasm.wasm" \
-    cargo test -p rusty-sandbox --test wordcount_guest -- --ignored
+    cargo test -p getrusty-sandbox --test wordcount_guest -- --ignored
 ```
 
 On Windows PowerShell:
 
 ```powershell
 $env:RUSTY_WORDCOUNT_WASM = "$PWD\examples\plugins\wordcount-wasm\target\wasm32-wasip2\release\wordcount_wasm.wasm"
-cargo test -p rusty-sandbox --test wordcount_guest -- --ignored
+cargo test -p getrusty-sandbox --test wordcount_guest -- --ignored
 ```
 
 The guest is a standalone workspace excluded from the host build.

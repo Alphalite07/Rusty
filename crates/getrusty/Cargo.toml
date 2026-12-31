@@ -1,0 +1,76 @@
+[package]
+name = "getrusty"
+description = "Optional feature-gated facade re-exporting the Rusty ecosystem crates. Zero default dependencies; every integration is opt-in."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["capability", "sandbox", "ai", "runtime", "interop"]
+categories = ["api-bindings", "asynchronous", "security"]
+
+# Feature design: each feature enables the crate it names AND the
+# sub-features a user would reasonably expect from that name.
+# Workspace dependencies are declared default-features = false, so
+# forwarding must be explicit here -- e.g. `runtime` enables
+# getrusty-runtime's Tokio adapter, not just the bare trait crate.
+[features]
+default = []
+core = ["dep:getrusty-core"]
+# Runtime with the Tokio adapter (getrusty-runtime's own default).
+runtime = ["core", "dep:getrusty-runtime", "getrusty-runtime/tokio"]
+# Additionally enable the smol adapter.
+runtime-smol = ["runtime", "getrusty-runtime/smol"]
+sandbox = ["core", "dep:getrusty-sandbox"]
+# Additionally grant the sandbox's null-context WASI p2 feature.
+sandbox-wasi-p2 = ["sandbox", "getrusty-sandbox/wasi-p2"]
+ai = ["core", "dep:getrusty-ai"]
+# Additionally enable sandboxed tool execution in getrusty-ai.
+ai-sandboxed-tools = ["ai", "sandbox", "getrusty-ai/sandboxed-tools"]
+ai-cloud = ["ai", "dep:getrusty-ai-cloud"]
+ai-local = ["core", "dep:getrusty-ai-local"]
+# Additionally enable the in-process mistral.rs adapter. This pulls
+# a very large dependency tree; it is never part of `full`.
+ai-local-mistralrs = ["ai-local", "ai", "getrusty-ai-local/mistralrs"]
+interop = ["core", "dep:getrusty-interop"]
+interop-arrow = ["interop", "getrusty-interop/arrow"]
+interop-rkyv = ["interop", "getrusty-interop/rkyv-ipc"]
+perf = ["core", "dep:getrusty-perf"]
+# Everything except the mistral.rs tree (see ai-local-mistralrs).
+full = [
+    "core",
+    "runtime",
+    "runtime-smol",
+    "sandbox",
+    "sandbox-wasi-p2",
+    "ai",
+    "ai-sandboxed-tools",
+    "ai-cloud",
+    "ai-local",
+    "interop",
+    "interop-arrow",
+    "interop-rkyv",
+    "perf",
+]
+
+[dependencies]
+getrusty-core = { workspace = true, features = ["std"], optional = true }
+getrusty-runtime = { workspace = true, optional = true }
+getrusty-sandbox = { workspace = true, optional = true }
+getrusty-ai = { workspace = true, optional = true }
+getrusty-ai-cloud = { workspace = true, optional = true }
+getrusty-ai-local = { workspace = true, optional = true }
+getrusty-interop = { workspace = true, optional = true }
+getrusty-perf = { workspace = true, optional = true }
+
+[[example]]
+name = "getting_started"
+required-features = ["ai", "runtime"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde = { workspace = true }

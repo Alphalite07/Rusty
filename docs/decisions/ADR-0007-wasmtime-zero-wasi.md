@@ -10,7 +10,7 @@ a maintained engine.
 
 ## Decision
 
-`rusty-sandbox` builds on Wasmtime 48 LTS (Component Model). The
+`getrusty-sandbox` builds on Wasmtime 48 LTS (Component Model). The
 default `tool-plugin` WIT world imports only a bounded host-log
 channel; any component declaring another import is rejected at
 load, before guest code runs. Each invocation uses a fresh store

@@ -17,7 +17,7 @@ words, lines, and UTF-8 bytes in a text payload:
 
 A `std` guest built for `wasm32-wasip2` imports a broad set of
 `wasi:*` interfaces (clocks, random, stdio, …) even when the plugin
-logic uses none of them, and `rusty-sandbox`'s default policy
+logic uses none of them, and `getrusty-sandbox`'s default policy
 rejects any import other than `rusty:sandbox/host-log`. This guest
 is therefore `no_std` + `alloc` (with `dlmalloc` as the global
 allocator), so the built component imports **only**
@@ -54,7 +54,7 @@ workspace (excluded from the root workspace) with its own
 ## Load it from the host
 
 ```rust
-use rusty_sandbox::{SandboxEngine, SandboxPolicy};
+use getrusty_sandbox::{SandboxEngine, SandboxPolicy};
 
 let engine = SandboxEngine::new()?;
 let wasm = std::fs::read("wordcount_wasm.wasm")?;
@@ -63,7 +63,7 @@ let plugin = engine.load_tool_plugin("wordcount", &wasm, SandboxPolicy::default(
 let report = plugin.invoke("corr-1", r#"{"text":"hello world"}"#)?;
 ```
 
-Verified end-to-end against `rusty-sandbox` (Wasmtime 48): the
+Verified end-to-end against `getrusty-sandbox` (Wasmtime 48): the
 component loads under the default zero-WASI policy, `describe`
 reports `wordcount`, a two-line seven-word input returns
 `{"words":7,"lines":2,"bytes":38}`, and malformed inputs (unknown

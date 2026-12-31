@@ -5,7 +5,7 @@
 //! panic, and anything that decodes must re-encode cleanly.
 
 use libfuzzer_sys::fuzz_target;
-use rusty_interop::{FrameLimits, decode_frame, encode_frame};
+use getrusty_interop::{FrameLimits, decode_frame, encode_frame};
 
 fuzz_target!(|data: &[u8]| {
     let limits = FrameLimits {

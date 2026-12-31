@@ -6,7 +6,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use rkyv::{Archive, Deserialize, Serialize};
-use rusty_interop::rkyv_ipc::decode_validated_rkyv;
+use getrusty_interop::rkyv_ipc::decode_validated_rkyv;
 
 #[derive(Archive, Serialize, Deserialize, Debug)]
 struct FuzzEnvelope {

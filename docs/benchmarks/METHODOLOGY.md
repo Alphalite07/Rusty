@@ -36,7 +36,7 @@ be reproducible from this protocol.
 
 ## What exists today
 
-- `rusty-perf`'s `LatencyHistogram` for in-process latency
+- `getrusty-perf`'s `LatencyHistogram` for in-process latency
   recording (bucket upper-bound percentile estimates).
 - Criterion suite: capability negotiation (clone excluded via
   `iter_batched`), bounded-vs-global allocator round-trip,

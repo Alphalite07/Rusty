@@ -5,9 +5,9 @@
 //! id parsing with arbitrary UTF-8.
 
 use libfuzzer_sys::fuzz_target;
-use rusty_ai::extract_validated_json;
-use rusty_core::CapabilityId;
-use rusty_core::taint::untrusted_ai_output;
+use getrusty_ai::extract_validated_json;
+use getrusty_core::CapabilityId;
+use getrusty_core::taint::untrusted_ai_output;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]

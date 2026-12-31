@@ -25,7 +25,7 @@ ago".
 global-min-publish-age = "7 days"
 ```
 
-`cargo rusty audit` checks for this real key and explicitly
+`cargo getrusty audit` checks for this real key and explicitly
 calls out the unrecognised `min-publish-age` spelling as false
 protection. This complements, and does not replace, the
 committed `Cargo.lock` and the `cargo-deny` policy (licences,

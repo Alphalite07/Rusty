@@ -1,4 +1,4 @@
-use rusty_core::SecretString;
+use getrusty_core::SecretString;
 
 fn main() {
     let api_key = SecretString::new("sk-secret-value");

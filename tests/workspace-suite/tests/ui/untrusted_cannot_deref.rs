@@ -1,4 +1,4 @@
-use rusty_core::taint::untrusted_ai_output;
+use getrusty_core::taint::untrusted_ai_output;
 
 fn execute_sql(_query: &str) {}
 

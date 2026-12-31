@@ -16,12 +16,12 @@
 use core::hint::black_box;
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 
-use rusty_core::{
+use getrusty_core::{
     CapabilityDescriptor, CapabilityId, CapabilityNegotiator, CapabilitySet, Requirement,
 };
-use rusty_interop::{CodecId, FrameLimits, decode_frame, encode_frame};
-use rusty_perf::{BoundedAllocator, LatencyHistogram};
-use rusty_sandbox::{CoreModuleSandbox, SandboxEngine, SandboxPolicy};
+use getrusty_interop::{CodecId, FrameLimits, decode_frame, encode_frame};
+use getrusty_perf::{BoundedAllocator, LatencyHistogram};
+use getrusty_sandbox::{CoreModuleSandbox, SandboxEngine, SandboxPolicy};
 
 fn bench_capability_negotiator(c: &mut Criterion) {
     let (Ok(text_id), Ok(grammar_id), Ok(local_id)) = (

@@ -9,10 +9,10 @@
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use rusty_core::{ErrorKind, Result, RustyError, ShutdownController};
-use rusty_perf::BoundedAllocator;
-use rusty_runtime::block_on;
-use rusty_sandbox::{CoreModuleSandbox, SandboxEngine, SandboxPolicy};
+use getrusty_core::{ErrorKind, Result, RustyError, ShutdownController};
+use getrusty_perf::BoundedAllocator;
+use getrusty_runtime::block_on;
+use getrusty_sandbox::{CoreModuleSandbox, SandboxEngine, SandboxPolicy};
 
 #[test]
 fn shutdown_controller_has_zero_lost_wakeups_under_concurrent_racing() {

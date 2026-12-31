@@ -1,5 +1,5 @@
 [package]
-name = "rusty-workspace-suite"
+name = "getrusty-workspace-suite"
 description = "Cross-crate integration tests, compile-fail security proofs, property tests, concurrency stress tests, and reproducible benchmarks for Rusty. Test-only; never published."
 version.workspace = true
 edition.workspace = true
@@ -15,13 +15,13 @@ publish = false
 [dev-dependencies]
 criterion = { workspace = true }
 proptest = { workspace = true }
-rusty-ai = { workspace = true, features = ["sandboxed-tools"] }
-rusty-ai-cloud = { workspace = true }
-rusty-core = { workspace = true, features = ["std", "serde"] }
-rusty-interop = { workspace = true, features = ["rkyv-ipc", "arrow"] }
-rusty-perf = { workspace = true }
-rusty-runtime = { workspace = true, features = ["tokio"] }
-rusty-sandbox = { workspace = true }
+getrusty-ai = { workspace = true, features = ["sandboxed-tools"] }
+getrusty-ai-cloud = { workspace = true }
+getrusty-core = { workspace = true, features = ["std", "serde"] }
+getrusty-interop = { workspace = true, features = ["rkyv-ipc", "arrow"] }
+getrusty-perf = { workspace = true }
+getrusty-runtime = { workspace = true, features = ["tokio"] }
+getrusty-sandbox = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 trybuild = { workspace = true }

@@ -1,4 +1,4 @@
-use rusty_core::SecretString;
+use getrusty_core::SecretString;
 
 fn send_header(_value: &str) {}
 

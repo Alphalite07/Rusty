@@ -1,0 +1,33 @@
+[package]
+name = "getrusty-ai"
+description = "Capability-negotiating AI routing, taint-enforced structured outputs, deterministic record/replay cassettes, and sandboxed tool execution for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["ai", "llm", "routing", "capability", "sandbox"]
+categories = ["api-bindings", "security", "asynchronous"]
+[features]
+default = []
+# Execute model tool calls exclusively inside getrusty-sandbox Wasmtime
+# component sandboxes. Off by default so the router itself carries no
+# Wasmtime dependency.
+sandboxed-tools = ["dep:getrusty-sandbox"]
+tracing = ["dep:tracing", "getrusty-core/tracing"]
+
+[dependencies]
+getrusty-core = { workspace = true, features = ["std", "serde"] }
+getrusty-sandbox = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tracing = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+wat = { workspace = true }

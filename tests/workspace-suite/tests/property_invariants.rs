@@ -4,11 +4,11 @@
 
 #![forbid(unsafe_code)]
 
+use getrusty_core::taint::{untrusted_ai_output, validate_safe_relative_path};
+use getrusty_core::{CapabilityId, SecretString};
+use getrusty_interop::{CodecId, FrameLimits, decode_frame, encode_frame};
+use getrusty_perf::LatencyHistogram;
 use proptest::prelude::*;
-use rusty_core::taint::{untrusted_ai_output, validate_safe_relative_path};
-use rusty_core::{CapabilityId, SecretString};
-use rusty_interop::{CodecId, FrameLimits, decode_frame, encode_frame};
-use rusty_perf::LatencyHistogram;
 
 proptest! {
     // 128 cases per property keeps the workspace test run fast

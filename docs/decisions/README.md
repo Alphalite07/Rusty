@@ -11,5 +11,5 @@ to pretend the original decision was different.
 | [0003](ADR-0003-taint-types.md) | Taint tracking by type | Accepted |
 | [0004](ADR-0004-runtime-agnostic-core.md) | Runtime-agnostic core, adapters at the edge | Accepted |
 | [0005](ADR-0005-opt-in-heavy-integrations.md) | Heavy integrations are opt-in | Accepted |
-| [0006](ADR-0006-no-fake-metadata.md) | No fake repository metadata; publish = false | Accepted |
+| [0006](ADR-0006-no-fake-metadata.md) | No fake repository metadata | Accepted |
 | [0007](ADR-0007-wasmtime-zero-wasi.md) | Wasmtime 48 LTS with zero-WASI default | Accepted |

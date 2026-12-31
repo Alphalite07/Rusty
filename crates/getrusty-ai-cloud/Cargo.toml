@@ -1,0 +1,29 @@
+[package]
+name = "getrusty-ai-cloud"
+description = "Hardened OpenAI-compatible and Anthropic HTTP providers for getrusty-ai, for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["ai", "llm", "http", "openai", "anthropic"]
+categories = ["api-bindings", "asynchronous", "security"]
+
+[features]
+default = []
+tracing = ["dep:tracing", "getrusty-core/tracing"]
+
+[dependencies]
+reqwest = { workspace = true }
+getrusty-ai = { workspace = true }
+getrusty-core = { workspace = true, features = ["std"] }
+serde_json = { workspace = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[lints]
+workspace = true

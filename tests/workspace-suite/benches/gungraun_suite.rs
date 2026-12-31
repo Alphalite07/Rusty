@@ -13,11 +13,11 @@
 #[cfg(target_os = "linux")]
 use core::hint::black_box;
 #[cfg(target_os = "linux")]
+use getrusty_interop::{CodecId, FrameLimits, decode_frame, encode_frame};
+#[cfg(target_os = "linux")]
+use getrusty_perf::LatencyHistogram;
+#[cfg(target_os = "linux")]
 use gungraun::{library_benchmark, library_benchmark_group, main};
-#[cfg(target_os = "linux")]
-use rusty_interop::{CodecId, FrameLimits, decode_frame, encode_frame};
-#[cfg(target_os = "linux")]
-use rusty_perf::LatencyHistogram;
 
 #[cfg(target_os = "linux")]
 #[library_benchmark]

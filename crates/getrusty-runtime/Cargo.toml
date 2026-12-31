@@ -1,0 +1,27 @@
+[package]
+name = "getrusty-runtime"
+description = "Runtime-agnostic execution traits, sync/async bridges, cooperative cancellation, and Tokio/smol adapters for Rusty."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["async", "runtime", "tokio", "executor", "cancellation"]
+categories = ["asynchronous", "concurrency"]
+
+[features]
+default = ["tokio"]
+# Tokio adapter (multi-thread and current-thread runtimes).
+tokio = ["dep:tokio"]
+# Lightweight smol executor adapter.
+smol = ["dep:smol"]
+
+[dependencies]
+getrusty-core = { workspace = true, features = ["std"] }
+tokio = { workspace = true, optional = true }
+smol = { workspace = true, optional = true }
+
+[lints]
+workspace = true
