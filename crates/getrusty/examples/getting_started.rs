@@ -12,8 +12,8 @@
 
 use std::sync::Arc;
 
-use rusty::ai::cassette::fingerprint_request;
-use rusty::ai::{
+use getrusty::ai::cassette::fingerprint_request;
+use getrusty::ai::{
     CapabilityRouter, Cassette, CassetteEntry, CassetteProvider, CompletionRequest, FinishReason,
     Message, Role, extract_validated_json,
 };
@@ -24,7 +24,7 @@ struct Verdict {
     safe: bool,
 }
 
-fn main() -> rusty::core::Result<()> {
+fn main() -> getrusty::core::Result<()> {
     let request = CompletionRequest::new(vec![Message::text(Role::User, "Classify input")]);
 
     // Record a deterministic offline response for exactly this
@@ -45,7 +45,7 @@ fn main() -> rusty::core::Result<()> {
 
     // The router is executor-agnostic; drive it with the
     // zero-dependency bridge from getrusty-runtime.
-    let outcome = rusty::runtime::block_on(router.complete(&request))?;
+    let outcome = getrusty::runtime::block_on(router.complete(&request))?;
     assert_eq!(outcome.selected_provider, "ci-replay");
 
     // Model text stays Untrusted until validated into a domain type.

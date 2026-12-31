@@ -13,10 +13,10 @@
 //! separately as `ai-local-mistralrs` because of its size.
 //!
 //! Note on naming: the `core` re-export shadows the standard
-//! library `core` crate within paths like `rusty::core::...`.
+//! library `core` crate within paths like `getrusty::core::...`.
 //! That is the conventional facade layout, but inside your own
 //! modules prefer importing the crates you use
-//! (`use rusty::core::CapabilityId;`) over glob imports to avoid
+//! (`use getrusty::core::CapabilityId;`) over glob imports to avoid
 //! ambiguity with `::core`.
 
 #![forbid(unsafe_code)]
